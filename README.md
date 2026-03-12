@@ -1,239 +1,245 @@
-# 农产品二维码溯源系统（MVP）
+# 农产品区块链溯源系统 V2.0
 
-一个基于 **FastAPI + SQLite** 的轻量级农产品溯源系统，提供：
+基于二维码链式传递的农产品全链路溯源系统
 
-- B 端后台：批次管理、克隆批次、录入溯源信息（Vue 3 + Element Plus）。
-- C 端 H5：扫码查看溯源详情与软防伪提示（Vue 3 + Vant + TailwindCSS）。
-- 后端：批次 CRUD、扫码统计、防伪逻辑、JWT 管理员登录。
+## 🌟 系统特点
 
----
+- ✅ **链式溯源流程**：管理员 → 农户 → 运输 → 工厂 → 商店 → 消费者
+- ✅ **扫码操作**：每个环节扫码填写信息，自动上链，生成下一环节二维码
+- ✅ **区块链存证**：每个环节数据上链，不可篡改
+- ✅ **分层架构**：前端按角色分文件夹，结构清晰
+- ✅ **界面美观**：使用 Element Plus，操作简单直观
 
-## 1. 目录结构
+## 📁 项目结构
+
+```
+├── backend/                    # 后端
+│   ├── models.py              # 数据模型
+│   ├── main.py                # 主应用
+│   ├── routers/               # 路由
+│   │   ├── auth.py           # 认证
+│   │   ├── product_admin.py  # 管理员商品管理
+│   │   └── trace.py          # 溯源链（扫码和提交）
+│   ├── qrcode_service.py     # 二维码生成
+│   ├── logger_service.py     # 日志服务
+│   └── file_service.py       # 文件上传
+├── frontend/admin/            # Web 管理端（仅管理员）
+│   └── src/
+│       ├── pages/
+│       │   └── admin/        # 管理员页面
+│       └── router/           # 路由配置
+├── frontend/uniapp/           # uniapp 移动端（农户/运输/工厂/商店/消费者）
+├── main.py                    # 启动文件
+├── start.sh                   # 启动脚本
+└── init_db.py                # 数据库初始化
+```
+
+## 🚀 快速开始
+
+### 1. 初始化数据库
 
 ```bash
-Prompt_Traceability_System/
-├── backend/                  # FastAPI 后端
-│   ├── main.py               # 应用入口
-│   ├── models.py             # SQLAlchemy 模型 & DB
-│   ├── routers/
-│   │   ├── auth.py           # 登录 & JWT
-│   │   ├── trace.py          # C 端溯源接口（扫码）
-│   │   └── batch_admin.py    # B 端批次 CRUD & 克隆
-│   └── __init__.py
-│
-├── frontend/
-│   ├── h5/                   # C 端 H5（Vite + Vue 3 + Vant + Tailwind）
-│   └── admin/                # B 端管理后台（Vite + Vue 3 + Element Plus + Tailwind）
-│
-├── init_batch.py             # 示例批次数据初始化脚本
-├── administrater.py          # 管理员账号初始化脚本（可选）
-├── requirements.txt          # 后端依赖
-└── README.md
+python3 init_db.py
 ```
 
----
+### 2. 启动后端
 
-## 2. 后端环境与启动
-
-### 2.1 安装依赖
-
-在项目根目录：
-
+**方式一：直接运行**
 ```bash
-pip install -r requirements.txt
+python main.py
 ```
 
-### 2.2 启动 FastAPI 服务
-
+**方式二：使用脚本**
 ```bash
-uvicorn backend.main:app --reload
+./start.sh
 ```
 
-默认地址：<http://127.0.0.1:8000>
+后端将在 http://127.0.0.1:8000 启动
 
-> 提示：启动时可能看到 Pydantic 关于 `orm_mode` 的 warning，可忽略，不影响运行。
-
----
-
-## 3. 初始化管理员账号
-
-使用脚本 `administrater.py`（或你自己的脚本）在 SQLite 中创建一个管理员账号。
-
-示例逻辑（已经在 `administrater.py` 中）：
-
-```python
-from backend.models import SessionLocal, User, UserRole
-from backend.routers.auth import get_password_hash
-
-db = SessionLocal()
-
-username = "admin"
-plain_password = "123123"  # 登录时输入此明文密码
-
-existing = db.query(User).filter(User.username == username).first()
-if existing:
-    print("user already exists:", existing.username)
-else:
-    user = User(
-        username=username,
-        password_hash=get_password_hash(plain_password),
-        role=UserRole.ADMIN,
-    )
-    db.add(user)
-    db.commit()
-    db.refresh(user)
-    print("created admin:", user.id, user.username)
-```
-
-运行方式（在项目根目录）：
-
-```bash
-python administrater.py
-```
-
----
-
-## 4. 初始化示例批次数据
-
-脚本 `init_batch.py` 会往 `batches` 表中插入一条测试批次：
-
-- `batch_id = "TEST-20250101"`
-- 包含产地信息、生产过程、物流标准、质检信息等 JSON 字段。
-
-在项目根目录运行：
-
-```bash
-python init_batch.py
-```
-
-成功后终端会输出：
-
-```text
-created batch: TEST-20250101 id: 1
-```
-
-后台列表和 H5 溯源页面都可以用这条批次进行联调验证。
-
----
-
-## 5. 启动 B 端管理后台（admin）
-
-### 5.1 安装依赖
+### 3. 启动 Web 管理端（管理员）
 
 ```bash
 cd frontend/admin
-npm install
-```
-
-### 5.2 启动开发服务器
-
-```bash
+npm install  # 首次运行需要安装依赖
 npm run dev
 ```
 
-默认访问地址：<http://localhost:5175>
+前端将在 http://localhost:3003 启动，只允许管理员账号登录。
 
-> Vite 配置中已将 `/api` 代理到 `http://127.0.0.1:8000`，确保后端已启动。
-
-### 5.3 登录后台
-
-1. 打开 <http://localhost:5175/login>
-2. 输入你在第 3 步创建的账号，例如：
-   - 用户名：`admin`
-   - 密码：`123123`
-3. 登录成功后会跳转到 `/batches`：
-   - `GET /api/admin/batches/` 返回批次列表（需要 JWT）。
-   - 可新建、编辑批次，或一键克隆批次（`/api/admin/batch/clone`）。
-
----
-
-## 6. 启动 C 端 H5 溯源页面（h5）
-
-### 6.1 安装依赖
+### 4. 启动 uniapp 移动端（农户 / 运输方 / 工厂 / 商店）
 
 ```bash
-cd frontend/h5
+cd frontend/uniapp
 npm install
+npm run dev:h5
 ```
 
-### 6.2 启动开发服务器
+默认业务角色入口会跑在 http://localhost:3001 。
+
+如果你要把消费者溯源页单独放到另一个 H5 端口，再启动：
 
 ```bash
-npm run dev
+cd frontend/uniapp
+npm run dev:h5:trace
 ```
 
-默认访问地址：<http://localhost:5173>
+这样消费者溯源入口会跑在 http://localhost:3002 。
 
-### 6.3 测试溯源页面
+后续也可以直接编译到微信小程序或 App。
 
-假设已通过 `init_batch.py` 插入了 `batch_id = TEST-20250101` 的示例批次：
+### 5. 二维码落地页配置
 
-- 通过 query 访问：
+后端不再写死 `yourdomain.com`。当前默认按下面三套端口区分：
 
-  ```text
-  http://localhost:5173/trace?batch_id=TEST-20250101
-  ```
+- 业务角色 uniapp H5：`3001`
+- 消费者溯源 H5：`3002`
+- 管理端：`3003`
 
-- 或通过路径访问：
+默认环境变量建议这样配：
 
-  ```text
-  http://localhost:5173/trace/TEST-20250101
-  ```
-
-H5 页面会调用：
-
-```http
-GET /api/trace/TEST-20250101
+```bash
+export MOBILE_APP_BASE_URL="http://127.0.0.1:3001/#"
+export CONSUMER_TRACE_BASE_URL="http://127.0.0.1:3002/#/pages/trace/index"
 ```
 
-- 后端自动将该批次的 `scan_count` +1，并记录一条 `ScanLog`。
-- 返回当前批次溯源信息和 `scan_count`，页面顶部根据次数显示软防伪提示：
-  - `< 5` 次：绿色盾牌“正品校验通过，第 N 次查询”。
-  - `>= 5` 次：红色警示“该码已被查询 N 次，谨防假冒”。
+这样会自动生成：
+- 扫码填写页：`/pages/submit/index`
+- 入驻申请页：`/pages/onboarding/index`
 
+消费者溯源页单独走 `3002` 的 `trace` 页面。
+
+如果你确实要单独覆盖某一页，再额外配置：
+
+```bash
+export MOBILE_SCAN_BASE_URL="http://127.0.0.1:3001/#/pages/submit/index"
+export CONSUMER_TRACE_BASE_URL="http://127.0.0.1:3002/#/pages/trace/index"
+export MOBILE_ONBOARDING_BASE_URL="http://127.0.0.1:3001/#/pages/onboarding/index"
+```
+
+## 👥 测试账号
+
+| 角色 | 用户名 | 密码 | 功能 |
+|------|--------|------|------|
+| 管理员 | admin | 123123 | 创建商品模板，生成农户二维码 |
+| 农户 | farmer01 | 123123 | 扫码填写种植信息，生成运输二维码 |
+| 运输方 | logistics01 | 123123 | 扫码填写运输信息，生成工厂二维码 |
+| 工厂 | factory01 | 123123 | 扫码填写加工信息，生成商店二维码 |
+| 商店 | store01 | 123123 | 扫码填写入库信息，生成消费者溯源码 |
+
+## 📋 使用流程
+
+### 1. 管理员创建商品
+1. 登录管理员账号
+2. 进入"商品管理"
+3. 点击"创建商品"
+4. 填写商品信息，上传图片
+5. 创建成功后显示农户扫码二维码
+6. 下载或打印二维码给农户
+
+### 2. 农户填写种植信息
+1. 登录农户账号
+2. 进入"扫码填写"
+3. 输入或扫描商品编号
+4. 填写种植地点、日期、方式
+5. 可选上传现场照片
+6. 提交后自动上链
+7. 显示运输方二维码，发送给运输方
+
+### 3. 运输方填写物流信息
+1. 登录运输方账号
+2. 扫描农户提供的二维码
+3. 填写车辆、司机、时间等信息
+4. 提交后自动上链
+5. 生成工厂二维码
+
+### 4. 工厂填写加工信息
+1. 登录工厂账号
+2. 扫描运输方提供的二维码
+3. 填写加工工艺、质检报告
+4. 提交后自动上链
+5. 生成商店二维码
+
+### 5. 商店填写入库信息
+1. 登录商店账号
+2. 扫描工厂提供的二维码
+3. 填写入库时间、货架位置、价格
+4. 提交后自动上链
+5. 生成消费者溯源码（最终二维码）
+
+### 6. 消费者查看溯源信息
+1. 扫描商品上的最终二维码
+2. 查看完整溯源链
+3. 验证区块链数据
+
+## 🔧 技术栈
+
+### 后端
+- FastAPI - Web 框架
+- SQLAlchemy - ORM
+- SQLite - 数据库
+- Pydantic - 数据验证
+- python-jose - JWT 认证
+- qrcode - 二维码生成
+
+### 前端
+- Vue 3 - 前端框架
+- TypeScript - 类型支持
+- Element Plus - UI 组件库
+- Vue Router - 路由管理
+- Axios - HTTP 客户端
+- Tailwind CSS - 样式框架
+
+## 📊 数据模型
+
+### Product（商
 ---
 
-## 7. 核心接口说明（简要）
+## 6. 消费者溯源查看
 
-### 7.1 C 端溯源接口
+消费者最终扫描的是商店提交后生成的二维码，默认会跳到：
 
-- `GET /api/trace/{batch_id}`
-  - 自动 `scan_count + 1`。
-  - 记录一条 `ScanLog`（批次、IP、时间）。
-  - 返回该批次的核心字段：
-    - `product_name`
-    - `origin_info` / `process_info` / `logistics_static` / `quality_report`（JSON 字符串）
-    - `scan_count`
-    - `status`
+```text
+http://127.0.0.1:5174/#/pages/trace/index?product_code=商品编号
+```
 
-### 7.2 管理端登录
+如果你仍想保留原来的 `frontend/h5` 页面，可以继续单独维护；但当前主链路已经改为以 `frontend/uniapp` 为默认移动端入口。
+
+## 7. 核心接口说明（当前版本）
+
+### 7.1 认证接口
 
 - `POST /api/auth/token`
-  - OAuth2 password 模式，表单字段：`username`, `password`。
-  - 返回：`{"access_token": "...", "token_type": "bearer"}`。
+  - 表单字段：`username`, `password`, `grant_type=password`
+  - 返回 JWT token
+- `GET /api/auth/me`
+  - 获取当前登录用户和角色
 
-前端 admin 会将 token 写入 `localStorage.admin_token`，并在所有 `/api/admin/*` 请求头中附带：
+### 7.2 管理员接口
 
-```http
-Authorization: Bearer <token>
-```
+- `POST /api/admin/products/create`
+  - 创建商品模板，并生成农户扫码二维码
+- `GET /api/admin/products/list`
+  - 查看商品列表
+- `GET /api/admin/products/{product_code}`
+  - 查看商品完整溯源链
+- `POST /api/admin/products/{product_code}/assign`
+  - 下发给指定农户
 
-### 7.3 批次管理接口（需 JWT）
+### 7.3 业务角色接口
 
-- `GET /api/admin/batches/`：列表 + 简单筛选。
-- `GET /api/admin/batches/{batch_id}/`：获取单条。
-- `POST /api/admin/batches/`：创建批次。
-- `PUT /api/admin/batches/{batch_id}/`：更新批次。
-- `DELETE /api/admin/batches/{batch_id}/`：删除批次。
-- `POST /api/admin/batch/clone`：克隆批次（入参：`old_batch_id`, `new_batch_id?`）。
-
----
+- `GET /api/trace/scan/{product_code}`
+  - 扫码后读取商品和上游链路信息
+- `POST /api/trace/farmer/submit`
+  - 农户提交种植信息并生成运输二维码
+- `POST /api/trace/logistics/submit`
+  - 运输方提交物流信息并生成工厂二维码
+- `POST /api/trace/factory/submit`
+  - 工厂提交加工信息并生成商店二维码
+- `POST /api/trace/store/submit`
+  - 商店提交入库信息并生成消费者二维码
 
 ## 8. 注意事项
 
-- 当前使用 SQLite 作为存储，`backend/models.py` 中的 `SQLALCHEMY_DATABASE_URL` 可更换为 MySQL 连接串进行迁移。
-- 所有 JSON 字段在 DB 中以 `Text` 存储，前端负责 `JSON.parse`，后续可根据需要改为真正的 JSON 类型（例如 MySQL 的 `JSON`）。
-- 本项目为 MVP 版本，仅实现基础防伪逻辑与溯源展示，正式环境需要增加：
-  - 更完善的权限体系与日志审计。
-  - 输入校验与 JSON 结构校验。
-  - 更完备的错误处理和安全策略。
+- 当前使用 SQLite，正式环境建议迁移 MySQL 或 PostgreSQL。
+- 区块链部分目前是项目内模拟链式存证，适合演示和课程设计；如果要上真实联盟链，需要替换为链节点 SDK 接入。
+- `frontend/uniapp` 这次已完成工程骨架和主链路页面，但你本地首次运行前仍需先执行 `npm install`。

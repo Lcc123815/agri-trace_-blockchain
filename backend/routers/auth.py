@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from jose import JWTError, jwt
 from passlib.context import CryptContext
@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from backend.models import User, UserRole, get_db
+from backend.file_service import save_upload_file
 
 
 SECRET_KEY = "CHANGE_THIS_SECRET_KEY_IN_PRODUCTION"
@@ -35,9 +36,21 @@ class UserOut(BaseModel):
     id: int
     username: str
     role: str
+    real_name: Optional[str] = None
+    avatar_url: Optional[str] = None
+    company_name: Optional[str] = None
+    contact_phone: Optional[str] = None
+    is_active: bool
 
-    class Config:
-        orm_mode = True
+    model_config = {"from_attributes": True}
+
+
+class UserProfileUpdate(BaseModel):
+    real_name: Optional[str] = None
+    company_name: Optional[str] = None
+    contact_phone: Optional[str] = None
+    current_password: Optional[str] = None
+    new_password: Optional[str] = None
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
@@ -92,8 +105,26 @@ async def get_current_user(
 
 
 async def get_current_admin(user: User = Depends(get_current_user)) -> User:
-    if user.role not in (UserRole.ADMIN, UserRole.OPERATOR):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not enough permissions")
+    if user.role not in (UserRole.SUPER_ADMIN, UserRole.ADMIN):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin permission required")
+    if not user.is_active:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="User is inactive")
+    return user
+
+
+async def get_current_super_admin(user: User = Depends(get_current_user)) -> User:
+    if user.role != UserRole.SUPER_ADMIN:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Super admin permission required")
+    if not user.is_active:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="User is inactive")
+    return user
+
+
+async def get_current_admin_or_above(user: User = Depends(get_current_user)) -> User:
+    if user.role not in (UserRole.SUPER_ADMIN, UserRole.ADMIN):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin permission required")
+    if not user.is_active:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="User is inactive")
     return user
 
 
@@ -108,5 +139,67 @@ async def login_for_access_token(
             detail="Incorrect username or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="User is inactive"
+        )
+    
     access_token = create_access_token(data={"sub": user.username})
     return {"access_token": access_token, "token_type": "bearer"}
+
+
+@router.get("/me", response_model=UserOut)
+async def get_current_user_info(current_user: User = Depends(get_current_user)):
+    """获取当前登录用户信息"""
+    return current_user
+
+
+@router.put("/me", response_model=UserOut)
+async def update_current_user_info(
+    payload: UserProfileUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    2026-03-12
+    移动端各业务角色需要自己维护姓名、单位、电话。
+    这些信息会被后续提交流程复用，不能只依赖管理员预先录入。
+    """
+    if payload.real_name is not None:
+        current_user.real_name = payload.real_name.strip() or None
+    if payload.company_name is not None:
+        current_user.company_name = payload.company_name.strip() or None
+    if payload.contact_phone is not None:
+        current_user.contact_phone = payload.contact_phone.strip() or None
+    if payload.new_password is not None:
+        if not payload.current_password:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Current password is required")
+        if not verify_password(payload.current_password, current_user.password_hash):
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Current password is incorrect")
+        current_user.password_hash = get_password_hash(payload.new_password)
+
+    db.add(current_user)
+    db.commit()
+    db.refresh(current_user)
+    return current_user
+
+
+@router.post("/me/avatar", response_model=UserOut)
+async def upload_current_user_avatar(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    2026-03-12
+    管理员资料页需要直接更换头像，这里单独走上传接口。
+    不和资料 JSON 混在一起，避免前端保存文字资料时还要重复传文件。
+    """
+    avatar_path = await save_upload_file(file, f"avatars/admin/{current_user.id}")
+    current_user.avatar_url = avatar_path
+    db.add(current_user)
+    db.commit()
+    db.refresh(current_user)
+    return current_user

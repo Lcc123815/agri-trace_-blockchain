@@ -1,0 +1,20 @@
+{
+  "name": "农产品溯源移动端",
+  "appid": "__UNI__TRACEABILITY__",
+  "description": "农产品区块链溯源业务角色移动端",
+  "versionName": "0.0.1",
+  "versionCode": "1",
+  "transformPx": false,
+  "app-plus": {
+    "usingComponents": true
+  },
+  "mp-weixin": {
+    "appid": "",
+    "setting": {
+      "urlCheck": false
+    }
+  },
+  "h5": {
+    "title": "农产品溯源移动端"
+  }
+}
