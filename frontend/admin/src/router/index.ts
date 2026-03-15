@@ -10,6 +10,7 @@ import ProductManage from '@/pages/admin/ProductManage.vue'
 import DepartmentManage from '@/pages/admin/DepartmentManage.vue'
 import AdminProfile from '@/pages/admin/AdminProfile.vue'
 import SystemSettings from '@/pages/admin/SystemSettings.vue'
+import AISettings from '@/pages/admin/AISettings.vue'
 import BlockchainOverview from '@/pages/admin/BlockchainOverview.vue'
 
 const routes: RouteRecordRaw[] = [
@@ -120,6 +121,12 @@ const routes: RouteRecordRaw[] = [
     path: '/admin/settings',
     name: 'SystemSettings',
     component: SystemSettings,
+    meta: { requiresAuth: true, roles: ['super_admin', 'admin'] },
+  },
+  {
+    path: '/admin/ai-settings',
+    name: 'AISettings',
+    component: AISettings,
     meta: { requiresAuth: true, roles: ['super_admin', 'admin'] },
   },
 ]

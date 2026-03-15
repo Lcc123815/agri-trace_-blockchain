@@ -8,22 +8,28 @@
     </div>
 
     <el-card shadow="never" class="panel-card">
-      <el-form :model="form" label-width="100px" class="settings-form">
-        <el-form-item label="系统名称">
-          <el-input v-model="form.system_name" placeholder="输入系统名称" />
-        </el-form-item>
-        <el-form-item label="副标题">
-          <el-input v-model="form.system_subtitle" placeholder="输入一句简短说明" />
-        </el-form-item>
-        <el-form-item label="单位名称">
-          <el-input v-model="form.company_name" placeholder="输入平台所属单位" />
-        </el-form-item>
-        <el-form-item label="联系电话">
-          <el-input v-model="form.contact_phone" placeholder="输入联系手机号或座机" />
-        </el-form-item>
-        <el-form-item label="联系邮箱">
-          <el-input v-model="form.contact_email" placeholder="输入联系邮箱" />
-        </el-form-item>
+      <el-form :model="form" label-width="112px" class="settings-form">
+        <div class="settings-block">
+          <div class="settings-block__head">
+            <h3>基础信息</h3>
+            <p>这里只保留系统名称和基础联系信息，AI 和知识库配置已单独放到配置中心里。</p>
+          </div>
+          <el-form-item label="系统名称">
+            <el-input v-model="form.system_name" placeholder="输入系统名称" />
+          </el-form-item>
+          <el-form-item label="副标题">
+            <el-input v-model="form.system_subtitle" placeholder="输入一句简短说明" />
+          </el-form-item>
+          <el-form-item label="单位名称">
+            <el-input v-model="form.company_name" placeholder="输入平台所属单位" />
+          </el-form-item>
+          <el-form-item label="联系电话">
+            <el-input v-model="form.contact_phone" placeholder="输入联系手机号或座机" />
+          </el-form-item>
+          <el-form-item label="联系邮箱">
+            <el-input v-model="form.contact_email" placeholder="输入联系邮箱" />
+          </el-form-item>
+        </div>
       </el-form>
 
       <div class="page-actions">
@@ -107,6 +113,27 @@ onMounted(async () => {
 
 .settings-form {
   max-width: 720px;
+}
+
+.settings-block {
+  padding: 6px 0 2px;
+}
+
+.settings-block__head {
+  margin-bottom: 18px;
+}
+
+.settings-block__head h3 {
+  margin: 0;
+  color: #22302b;
+  font-size: 18px;
+}
+
+.settings-block__head p {
+  margin: 6px 0 0;
+  color: #7c8e86;
+  font-size: 13px;
+  line-height: 1.7;
 }
 
 .page-actions {

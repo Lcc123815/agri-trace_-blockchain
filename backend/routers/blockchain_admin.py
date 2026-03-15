@@ -20,6 +20,38 @@ def get_blockchain_overview(
     blocks = db.query(BlockchainBlock).order_by(BlockchainBlock.block_index.desc()).limit(60).all()
     products = db.query(Product).order_by(Product.created_at.desc()).limit(12).all()
     stages = db.query(TraceStage).order_by(TraceStage.created_at.desc()).limit(24).all()
+    chain_products = db.query(Product).order_by(Product.updated_at.desc()).limit(12).all()
+
+    product_chains = []
+    for product in chain_products:
+        product_stages = (
+            db.query(TraceStage)
+            .filter(TraceStage.product_code == product.product_code)
+            .order_by(TraceStage.created_at.asc())
+            .all()
+        )
+        product_chains.append(
+            {
+                "product_code": product.product_code,
+                "product_name": product.product_name,
+                "category": product.category,
+                "current_status": product.current_status.value,
+                "scan_count": product.scan_count or 0,
+                "trace_view_count": product.trace_view_count or 0,
+                "stages": [
+                    {
+                        "id": stage.id,
+                        "stage_type": stage.stage_type.value,
+                        "operator_name": stage.operator_name,
+                        "operator_company": stage.operator_company,
+                        "created_at": stage.created_at.isoformat(),
+                        "block_hash": stage.block_hash,
+                        "next_qr_code": stage.next_qr_code,
+                    }
+                    for stage in product_stages
+                ],
+            }
+        )
 
     return {
         "summary": {
@@ -63,4 +95,5 @@ def get_blockchain_overview(
             }
             for stage in stages
         ],
+        "product_chains": product_chains,
     }

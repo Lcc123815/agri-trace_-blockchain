@@ -157,7 +157,7 @@
                 <!-- 环节数据 -->
                 <div class="mt-2 text-sm bg-gray-50 p-3 rounded">
                   <div v-for="(value, key) in stage.stage_data" :key="key" class="text-gray-700 mb-1">
-                    <span class="font-medium">{{ key }}:</span> {{ value }}
+                    <span class="font-medium">{{ getStageFieldLabel(String(key)) }}:</span> {{ formatStageFieldValue(String(key), value) }}
                   </div>
                 </div>
 
@@ -249,10 +249,14 @@ const detailData = ref<any>(null)
 function getStatusLabel(status: string) {
   const map: Record<string, string> = {
     created: '等待农户',
+    farmer_filled: '农户已提交',
     farmer_done: '等待运输',
+    logistics_filled: '运输已提交',
     logistics_done: '等待工厂',
+    factory_filled: '工厂已提交',
     factory_done: '等待商店',
-    store_done: '等待销售',
+    store_filled: '商店已提交',
+    store_done: '待消费者查看',
     completed: '已完成'
   }
   return map[status] || status
@@ -261,10 +265,14 @@ function getStatusLabel(status: string) {
 function getStatusType(status: string) {
   const map: Record<string, any> = {
     created: 'info',
+    farmer_filled: 'success',
     farmer_done: 'warning',
+    logistics_filled: 'success',
     logistics_done: 'warning',
+    factory_filled: 'success',
     factory_done: 'warning',
-    store_done: 'warning',
+    store_filled: 'success',
+    store_done: 'success',
     completed: 'success'
   }
   return map[status] || 'info'
@@ -279,6 +287,96 @@ function getStageTitle(stageType: string) {
     store: '商店入库'
   }
   return map[stageType] || stageType
+}
+
+function getStageFieldLabel(key: string) {
+  const map: Record<string, string> = {
+    planting_location: '作业地点',
+    planting_date: '作业时间',
+    planting_method: '种植方式',
+    temperature: '环境温度',
+    humidity: '环境湿度',
+    fertilizer: '施用肥料',
+    pesticide: '病虫害防治',
+    harvest_date: '采摘时间',
+    batch_number: '产品批次',
+    quality_status: '质检结果',
+    vehicle_info: '车辆信息',
+    driver_name: '司机姓名',
+    driver_phone: '司机电话',
+    departure_time: '发车时间',
+    estimated_arrival: '预估运输时长',
+    transport_temp: '运输温度',
+    transport_distance: '运输距离',
+    remarks: '补充说明',
+    process_method: '加工工艺',
+    process_time: '加工时间',
+    quality_report: '质检报告',
+    shelf_life: '保质期',
+    package_spec: '包装规格',
+    storage_time: '入库时间',
+    shelf_location: '货架位置',
+    sale_price: '销售价格',
+    stock_quantity: '库存数量',
+    storage_condition: '储存条件'
+  }
+  return map[key] || key
+}
+
+function formatStageFieldValue(key: string, value: unknown) {
+  const text = cleanStageFieldValue(value)
+  if (text === '暂无记录') {
+    return text
+  }
+  if (key === 'transport_temp') {
+    return normalizeStageUnit(text, '℃')
+  }
+  if (key === 'transport_distance') {
+    return normalizeStageUnit(text, '公里')
+  }
+  if (key === 'estimated_arrival') {
+    return normalizeStageDuration(text)
+  }
+  return text
+}
+
+function cleanStageFieldValue(value: unknown) {
+  const text = String(value ?? '').trim()
+  if (!text || text === 'undefined' || text === 'null' || text === 'undefined,undefined') {
+    return '暂无记录'
+  }
+  return text
+}
+
+function normalizeStageUnit(value: string, unit: string) {
+  const compact = value.replace(/\s+/g, '')
+  if (!compact) {
+    return '暂无记录'
+  }
+  if (compact.endsWith(unit)) {
+    return compact
+  }
+  if (unit === '℃' && compact.endsWith('度')) {
+    return `${compact.slice(0, -1)}℃`
+  }
+  if (/[a-zA-Z一-龥]+$/.test(compact)) {
+    return compact
+  }
+  return `${compact}${unit}`
+}
+
+function normalizeStageDuration(value: string) {
+  const compact = value.replace(/\s+/g, '')
+  if (!compact) {
+    return '暂无记录'
+  }
+  if (/[天小时分钟]/.test(compact)) {
+    return compact
+  }
+  if (/^\d+(\.\d+)?$/.test(compact)) {
+    return `${compact}小时`
+  }
+  return compact
 }
 
 function formatDate(dateStr: string) {

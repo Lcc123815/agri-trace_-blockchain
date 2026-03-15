@@ -141,11 +141,21 @@
           class="textarea"
           :placeholder="field.placeholder"
         />
+        <view v-else-if="field.unit" class="input-suffix">
+          <input
+            v-model="form[field.key]"
+            class="input input--with-suffix"
+            :placeholder="field.placeholder"
+            @blur="normalizeFieldValue(field)"
+          />
+          <text class="input-suffix__text">{{ field.unit }}</text>
+        </view>
         <input
           v-else
           v-model="form[field.key]"
           class="input"
           :placeholder="field.placeholder"
+          @blur="normalizeFieldValue(field)"
         />
       </view>
 
@@ -224,6 +234,7 @@ onLoad((options) => {
   user.value = currentUser
   role.value = currentUser.role
   resetFormByRole()
+  applyUserProfileDefaults()
 
   const scanned = options?.scanned === '1'
 
@@ -244,6 +255,31 @@ function resetFormByRole() {
   Object.assign(form, next)
 }
 
+function applyUserProfileDefaults() {
+  /*
+  2026-03-15
+  运输环节最容易出现“明明登录人就是司机/联系人，却还要重复手填姓名电话”的问题。
+  这里仅回填能稳定从当前账号资料拿到的字段，避免把业务字段瞎猜进去。
+  修改时注意：
+  1. 只填空值，别覆盖用户已经手工改过的内容。
+  2. 仅做弱默认值，不要把车辆信息这类无法可靠推断的数据强塞进去。
+  */
+  if (role.value !== 'logistics') {
+    return
+  }
+
+  const profile = user.value || {}
+  if (!form.driver_name && profile.real_name) {
+    form.driver_name = profile.real_name
+  }
+  if (!form.driver_phone && profile.contact_phone) {
+    form.driver_phone = profile.contact_phone
+  }
+  if (!form.departure_time) {
+    form.departure_time = formatNowForSubmit()
+  }
+}
+
 function isLongField(key) {
   return ['remarks', 'fertilizer', 'quality_report'].includes(key)
 }
@@ -252,12 +288,156 @@ function updateFieldValue(key, value) {
   form[key] = value || ''
 }
 
+function normalizeFieldValue(field) {
+  if (!field?.key) {
+    return
+  }
+
+  const raw = String(form[field.key] || '').trim()
+  if (!raw) {
+    form[field.key] = ''
+    return
+  }
+
+  if (field.key === 'transport_temp') {
+    form[field.key] = normalizeTransportUnit(raw, '℃')
+    return
+  }
+
+  if (field.key === 'transport_distance') {
+    form[field.key] = normalizeTransportUnit(raw, '公里')
+    return
+  }
+
+  if (field.key === 'sale_price') {
+    form[field.key] = normalizeTransportUnit(raw, '元/斤')
+    return
+  }
+
+  if (field.key === 'stock_quantity') {
+    form[field.key] = normalizeTransportUnit(raw, '箱')
+    return
+  }
+
+  if (field.key === 'estimated_arrival') {
+    form[field.key] = normalizeDuration(raw)
+  }
+}
+
+function normalizeTransportUnit(value, unit) {
+  const compact = value.replace(/\s+/g, '')
+  if (!compact) {
+    return ''
+  }
+  if (compact.endsWith(unit)) {
+    return compact
+  }
+  if (unit === '℃' && compact.endsWith('度')) {
+    return `${compact.slice(0, -1)}℃`
+  }
+  return `${compact}${unit}`
+}
+
+function normalizeDuration(value) {
+  const compact = value.replace(/\s+/g, '')
+  if (!compact) {
+    return ''
+  }
+  if (/[天小时分钟]/.test(compact)) {
+    return compact
+  }
+  if (/^\d+(\.\d+)?$/.test(compact)) {
+    return `${compact}小时`
+  }
+  return compact
+}
+
+function formatNowForSubmit() {
+  const now = new Date()
+  const yyyy = now.getFullYear()
+  const mm = String(now.getMonth() + 1).padStart(2, '0')
+  const dd = String(now.getDate()).padStart(2, '0')
+  const hh = String(now.getHours()).padStart(2, '0')
+  const mi = String(now.getMinutes()).padStart(2, '0')
+  return `${yyyy}-${mm}-${dd} ${hh}:${mi}`
+}
+
+function supportsBrowserGeolocation() {
+  return typeof window !== 'undefined' && typeof navigator !== 'undefined' && !!navigator.geolocation
+}
+
+function getBrowserLocation() {
+  return new Promise((resolve, reject) => {
+    if (!supportsBrowserGeolocation()) {
+      reject(new Error('当前浏览器不支持定位'))
+      return
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        resolve({
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+        })
+      },
+      (error) => {
+        let message = '浏览器定位失败'
+        if (error?.code === 1) {
+          message = '请先允许浏览器获取定位权限'
+        } else if (error?.code === 2) {
+          message = '当前位置获取失败，请稍后重试'
+        } else if (error?.code === 3) {
+          message = '定位超时，请重试'
+        }
+        reject(new Error(message))
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 8000,
+        maximumAge: 0,
+      }
+    )
+  })
+}
+
 function chooseLocationField(key) {
   /*
   2026-03-12
   农户产地优先直接获取当前位置，减少用户额外点地图的步骤。
   如果环境无法直接返回详细地址，就至少保留经纬度，保证这条记录有真实定位信息。
+  2026-03-15
+  H5 环境里 `uni.getLocation` 在部分浏览器/本地 IP 访问下经常直接失败。
+  所以这里先走浏览器原生定位兜底，拿不到详细地址也至少写入经纬度，
+  避免用户看到“定位失败”却完全没法继续填表。
   */
+  if (supportsBrowserGeolocation()) {
+    getBrowserLocation()
+      .then(async ({ latitude, longitude }) => {
+        try {
+          const data = await get('/api/trace/reverse-geocode', {
+            lat: latitude,
+            lon: longitude,
+          })
+          form[key] = data?.display_name || `当前位置 ${Number(latitude).toFixed(6)}, ${Number(longitude).toFixed(6)}`
+        } catch (_error) {
+          form[key] = `当前位置 ${Number(latitude).toFixed(6)}, ${Number(longitude).toFixed(6)}`
+          uni.showToast({
+            title: '已获取坐标，地名解析失败',
+            icon: 'none',
+            duration: 2200,
+          })
+        }
+      })
+      .catch((error) => {
+        uni.showToast({
+          title: error?.message || '浏览器定位失败，请检查权限',
+          icon: 'none',
+          duration: 2500,
+        })
+      })
+    return
+  }
+
   uni.getLocation({
     type: 'gcj02',
     isHighAccuracy: true,
@@ -273,7 +453,7 @@ function chooseLocationField(key) {
     },
     fail: () => {
       uni.showToast({
-        title: '定位失败，请打开定位权限后重试',
+        title: '定位失败，请打开定位权限或手动填写',
         icon: 'none',
         duration: 2500,
       })
@@ -297,6 +477,7 @@ async function loadProduct(fromScan = false) {
       return
     }
     productInfo.value = data
+    applyUserProfileDefaults()
   } catch (error) {
     uni.showToast({ title: error?.detail || '查询失败', icon: 'none' })
   }
@@ -369,6 +550,10 @@ async function submitForm() {
 
   submitting.value = true
   try {
+    fields.value.forEach((field) => {
+      normalizeFieldValue(field)
+    })
+
     const payload = {
       product_code: productCode.value,
       ...form,
@@ -457,6 +642,22 @@ function backWorkbench() {
 .picker-field__placeholder {
   font-size: 27rpx;
   color: #a9b7b2;
+}
+
+.input-suffix {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.input--with-suffix {
+  flex: 1;
+}
+
+.input-suffix__text {
+  flex-shrink: 0;
+  font-size: 24rpx;
+  color: #7f9790;
 }
 
 .picker-field__value {

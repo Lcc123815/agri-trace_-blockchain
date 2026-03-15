@@ -5,6 +5,8 @@ from typing import Optional, List
 from datetime import datetime
 import json
 import hashlib
+from urllib.parse import urlencode
+from urllib.request import Request as UrlRequest, urlopen
 
 from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, File, Form, status
 from pydantic import BaseModel
@@ -82,6 +84,13 @@ class ScanAcknowledgeResponse(BaseModel):
     message: str
 
 
+class ReverseGeocodeResponse(BaseModel):
+    """经纬度转地址响应"""
+    display_name: str
+    latitude: float
+    longitude: float
+
+
 def create_block(db: Session, product_code: str, stage_type: str, data: dict) -> BlockchainBlock:
     """创建区块并上链"""
     # 获取最后一个区块
@@ -145,6 +154,60 @@ def build_public_file_url(request: Request | None, relative_path: str | None) ->
 
 def build_public_file_urls(request: Request | None, paths: list[str]) -> list[str]:
     return [url for url in (build_public_file_url(request, path) for path in paths) if url]
+
+
+@router.get("/reverse-geocode", response_model=ReverseGeocodeResponse)
+def reverse_geocode(lat: float, lon: float):
+    """
+    2026-03-15
+    H5 浏览器原生定位通常只能拿到经纬度，普通用户看不懂。
+    这里后端代为请求逆地理编码，把坐标转成地名返回给前端。
+    修改时注意：
+    1. 这是给农户填产地用的轻量兜底，失败时仍要允许前端退回经纬度。
+    2. 返回结果优先保证“能看懂”，不要把整段生硬英文原样吐给用户。
+    """
+    query = urlencode(
+        {
+            "format": "jsonv2",
+            "lat": lat,
+            "lon": lon,
+            "zoom": 18,
+            "addressdetails": 1,
+        }
+    )
+    request = UrlRequest(
+        f"https://nominatim.openstreetmap.org/reverse?{query}",
+        headers={
+            "User-Agent": "PromptTraceabilitySystem/1.0",
+            "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.6",
+        },
+    )
+
+    try:
+        with urlopen(request, timeout=8) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"地名解析失败: {exc}") from exc
+
+    address = payload.get("address") or {}
+    display_name = " ".join(
+        [
+            address.get("state"),
+            address.get("city") or address.get("town") or address.get("county"),
+            address.get("suburb") or address.get("village") or address.get("borough"),
+            address.get("road") or address.get("neighbourhood"),
+            address.get("house_number"),
+        ]
+    ).strip()
+
+    if not display_name:
+        display_name = payload.get("display_name") or f"当前位置 {lat:.6f}, {lon:.6f}"
+
+    return ReverseGeocodeResponse(
+        display_name=display_name,
+        latitude=lat,
+        longitude=lon,
+    )
 
 
 @router.get("/scan/{product_code}", response_model=ScanResponse)

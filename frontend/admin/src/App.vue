@@ -2,7 +2,7 @@
   <div v-if="!isPublicPage" class="app-shell">
     <el-container v-if="userInfo" class="shell-frame">
       
-      <!-- 纯白精致侧边栏 -->
+      <!-- 冷灰蓝商务侧边栏 -->
       <el-aside width="220px" class="shell-aside">
         
         <!-- 品牌 Logo 区域 -->
@@ -24,6 +24,7 @@
           unique-opened
         >
           <template v-if="isAdmin">
+            <div class="menu-section-title">业务总览</div>
             <el-menu-item index="/admin/dashboard">
               <el-icon><DataBoard /></el-icon>
               <span>主面板</span>
@@ -38,7 +39,8 @@
               <el-icon><Connection /></el-icon>
               <span>区块链看板</span>
             </el-menu-item>
-            
+
+            <div class="menu-section-title">组织协同</div>
             <el-sub-menu index="/admin/departments">
               <template #title>
                 <el-icon><OfficeBuilding /></el-icon>
@@ -76,7 +78,21 @@
                 <span class="sub-dot"></span>入驻审核
               </el-menu-item>
             </el-sub-menu>
-            
+
+            <div class="menu-section-title">平台配置</div>
+            <el-sub-menu index="/admin/config-center">
+              <template #title>
+                <el-icon><Setting /></el-icon>
+                <span>配置中心</span>
+              </template>
+              <el-menu-item index="/admin/settings">
+                <span class="sub-dot"></span>系统配置
+              </el-menu-item>
+              <el-menu-item index="/admin/ai-settings">
+                <span class="sub-dot"></span>AI配置与知识库
+              </el-menu-item>
+            </el-sub-menu>
+
             <el-menu-item index="/admin/logs">
               <el-icon><Document /></el-icon>
               <span>操作日志</span>
@@ -111,7 +127,7 @@
             
             <div class="header-tools">
               <el-button class="setting-btn" text @click="router.push('/admin/settings')">
-                <el-icon class="el-icon--left"><Setting /></el-icon>系统配置
+                <el-icon class="el-icon--left"><Setting /></el-icon>配置中心
               </el-button>
               
               <div class="header-divider"></div>
@@ -135,6 +151,9 @@
                     </el-dropdown-item>
                     <el-dropdown-item @click="router.push('/admin/settings')">
                       <el-icon><Setting /></el-icon>系统配置
+                    </el-dropdown-item>
+                    <el-dropdown-item @click="router.push('/admin/ai-settings')">
+                      <el-icon><Document /></el-icon>AI配置与知识库
                     </el-dropdown-item>
                     <el-dropdown-item divided @click="logout" class="text-danger">
                       <el-icon><SwitchButton /></el-icon>退出登录
@@ -211,6 +230,7 @@ const currentPageTitle = computed(() => {
     '/admin/logs': '操作日志',
     '/admin/profile': '管理员资料',
     '/admin/settings': '系统配置',
+    '/admin/ai-settings': 'AI配置与知识库',
   }[route.path] || '后台管理'
 })
 
@@ -305,7 +325,7 @@ onBeforeUnmount(() => {
 body {
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, 'Segoe UI', Arial, sans-serif;
-  background: #F4F7F6;
+  background: #edf1f5;
 }
 
 /*
@@ -327,13 +347,13 @@ body {
   min-height: 44px !important;
   padding-left: 14px !important;
   padding-right: 14px !important;
-  box-shadow: 0 0 0 1px #e5efea inset !important;
+  box-shadow: 0 0 0 1px #d8e0ea inset !important;
 }
 
 .el-textarea__inner {
   min-height: 120px !important;
   padding: 14px !important;
-  box-shadow: 0 0 0 1px #e5efea inset !important;
+  box-shadow: 0 0 0 1px #d8e0ea inset !important;
 }
 
 .el-button {
@@ -364,22 +384,24 @@ body {
 
 .shell-frame {
   height: 100vh;
-  background: #F4F7F6;
+  background:
+    radial-gradient(circle at top right, rgba(143, 155, 179, 0.16) 0%, transparent 28%),
+    linear-gradient(180deg, #f3f6f9 0%, #e9eef4 100%);
   overflow: hidden;
 }
 
-/* ========== 侧边栏 (精白主题) ========== */
+/* ========== 侧边栏 (商务冷灰蓝主题) ========== */
 .shell-aside {
   flex: 0 0 220px !important;
   width: 220px !important;
   height: 100vh;
   position: sticky;
   top: 0;
-  background: #ffffff;
+  background: linear-gradient(180deg, #f7f9fb 0%, #edf2f7 100%);
   display: flex;
   flex-direction: column;
-  border-right: 1px solid #edf2f0;
-  box-shadow: 2px 0 16px 0 rgba(16, 185, 129, 0.02);
+  border-right: 1px solid #dbe3ec;
+  box-shadow: 8px 0 28px 0 rgba(15, 23, 42, 0.06);
   z-index: 10;
   transition: width 0.3s;
 }
@@ -398,10 +420,11 @@ body {
   width: 36px;
   height: 36px;
   border-radius: 10px;
-  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  background: linear-gradient(135deg, #1a3654 0%, #0f2033 100%);
   display: flex;
   align-items: center;
   justify-content: center;
+  box-shadow: 0 10px 24px rgba(15, 32, 51, 0.24);
 }
 
 .mark-text {
@@ -418,7 +441,7 @@ body {
 }
 
 .brand-text strong {
-  color: #1e293b;
+  color: #1b2a3a;
   font-size: 15px;
   font-weight: 700;
   line-height: 1.2;
@@ -427,7 +450,7 @@ body {
 
 .brand-text p {
   margin: 3px 0 0;
-  color: #94a3b8;
+  color: #7d8b9c;
   font-size: 11px;
 }
 
@@ -435,7 +458,7 @@ body {
 .side-menu {
   border-right: none;
   background: transparent;
-  padding: 0 12px;
+  padding: 0 12px 12px;
   flex: 1;
   overflow-y: auto;
 }
@@ -450,23 +473,30 @@ body {
   height: 44px;
   line-height: 44px;
   margin-bottom: 6px;
-  border-radius: 10px;
-  color: #64748b;
+  border-radius: 14px;
+  color: #5b6877;
   font-size: 14px;
   transition: all 0.2s ease;
+  font-weight: 500;
 }
 
 :deep(.side-menu .el-menu-item:hover),
 :deep(.side-menu .el-sub-menu__title:hover) {
-  background-color: #f8fafc;
-  color: #10b981;
+  background-color: rgba(226, 233, 241, 0.9);
+  color: #16324d;
 }
 
-/* 激活状态：微绿底色 + 翠绿文字 */
+/* 2026-03-15
+ * 后台外壳改成更稳的政企后台视觉，不再使用发白发绿的高亮。
+ * 激活态保持低饱和灰蓝，重点在层级清晰和耐看，避免把业务页内容颜色抢走。
+ */
 :deep(.side-menu .el-menu-item.is-active) {
-  background-color: #ecfdf5;
-  color: #10b981;
-  font-weight: 600;
+  background: linear-gradient(135deg, #dfe7f0 0%, #d4deea 100%);
+  color: #132d46;
+  font-weight: 700;
+  box-shadow:
+    inset 0 0 0 1px #c5d1de,
+    0 10px 20px rgba(96, 114, 136, 0.10);
 }
 
 :deep(.side-menu .el-icon) {
@@ -482,7 +512,7 @@ body {
 /* 子菜单定制 */
 :deep(.side-menu .el-sub-menu .el-menu) {
   background: transparent;
-  padding: 4px 0 4px 10px;
+  padding: 4px 0 8px 10px;
 }
 
 :deep(.side-menu .el-sub-menu .el-menu-item) {
@@ -493,18 +523,28 @@ body {
   padding-left: 44px !important;
 }
 
+.menu-section-title {
+  margin: 14px 10px 10px;
+  padding-left: 4px;
+  color: #8c98a8;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
 .sub-dot {
   display: inline-block;
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background-color: #cbd5e1;
+  background-color: #b8c4d1;
   margin-right: 10px;
   transition: all 0.2s;
 }
 
 :deep(.el-menu-item.is-active) .sub-dot {
-  background-color: #10b981;
+  background-color: #425b76;
   transform: scale(1.2);
 }
 
@@ -516,16 +556,16 @@ body {
 
 .foot-card {
   padding: 14px;
-  background: #f8fafc;
-  border-radius: 12px;
-  border: 1px dashed #e2e8f0;
+  background: linear-gradient(180deg, rgba(248, 250, 252, 0.92) 0%, rgba(237, 242, 247, 0.98) 100%);
+  border-radius: 16px;
+  border: 1px solid #d7e0ea;
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 
 .company-name {
-  color: #334155;
+  color: #314254;
   font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
@@ -534,7 +574,7 @@ body {
 }
 
 .contact-info {
-  color: #94a3b8;
+  color: #8a98a8;
   font-size: 11px;
 }
 
@@ -563,10 +603,10 @@ body {
   gap: 16px;
   padding: 16px 20px;
   border-radius: 22px;
-  border: 1px solid #e7efeb;
-  background: rgba(255, 255, 255, 0.88);
-  backdrop-filter: blur(8px);
-  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.04);
+  border: 1px solid rgba(214, 223, 233, 0.92);
+  background: linear-gradient(180deg, rgba(251, 253, 255, 0.94) 0%, rgba(244, 247, 251, 0.96) 100%);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.07);
 }
 
 .header-titles {
@@ -577,7 +617,7 @@ body {
 
 .header-eyebrow {
   margin: 0 0 4px;
-  color: #8aa095;
+  color: #7e8b9a;
   font-size: 12px;
 }
 
@@ -585,14 +625,14 @@ body {
   margin: 0;
   font-size: 20px;
   font-weight: 700;
-  color: #1e293b;
+  color: #1b2a3a;
   letter-spacing: 0.5px;
 }
 
 .header-tag {
   border: none;
-  background-color: #ecfdf5;
-  color: #10b981;
+  background-color: #e4ebf3;
+  color: #3e556d;
 }
 
 /* 右侧工具栏 */
@@ -603,18 +643,18 @@ body {
 }
 
 .setting-btn {
-  color: #64748b;
+  color: #5b6877;
   font-size: 14px;
 }
 .setting-btn:hover {
-  color: #10b981;
-  background-color: #ecfdf5;
+  color: #16324d;
+  background-color: #e9eff5;
 }
 
 .header-divider {
   width: 1px;
   height: 20px;
-  background-color: #cbd5e1;
+  background-color: #ccd5df;
   margin: 0 12px;
 }
 
@@ -627,20 +667,21 @@ body {
   align-items: center;
   gap: 10px;
   padding: 6px 12px 6px 6px;
-  background: #ffffff;
-  border: 1px solid #f1f5f9;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid #dbe3ec;
   border-radius: 30px;
   cursor: pointer;
   transition: all 0.2s;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.04);
 }
 
 .profile-entry:hover {
-  border-color: #e2e8f0;
-  background: #f8fafc;
+  border-color: #cdd8e4;
+  background: #f6f8fb;
 }
 
 .profile-avatar {
-  background: linear-gradient(135deg, #10b981 0%, #34d399 100%);
+  background: linear-gradient(135deg, #37556f 0%, #22384f 100%);
   color: #ffffff;
   font-weight: bold;
 }
@@ -652,19 +693,19 @@ body {
 }
 
 .profile-info strong {
-  color: #1e293b;
+  color: #223142;
   font-size: 13px;
   line-height: 1.2;
 }
 
 .profile-info p {
   margin: 2px 0 0;
-  color: #94a3b8;
+  color: #8997a6;
   font-size: 11px;
 }
 
 .dropdown-arrow {
-  color: #94a3b8;
+  color: #8b98a8;
   font-size: 12px;
   margin-left: 4px;
 }
@@ -683,7 +724,7 @@ body {
 
 /* ========== 通用工具类 ========== */
 .shadow-sm {
-  box-shadow: 0 2px 8px 0 rgba(0, 0, 0, 0.04);
+  box-shadow: 0 6px 18px 0 rgba(15, 23, 42, 0.06);
 }
 
 .hover-lift {
@@ -704,26 +745,27 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #F4F7F6;
+  background: linear-gradient(180deg, #f2f5f9 0%, #e8edf3 100%);
 }
 
 .loading-box {
-  background: #ffffff;
+  background: linear-gradient(180deg, #ffffff 0%, #f6f8fb 100%);
   padding: 40px 60px;
   border-radius: 20px;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 16px;
+  border: 1px solid #dbe3ec;
 }
 
 .text-emerald-500 {
-  color: #10b981;
+  color: #1a3654;
 }
 
 .loading-box p {
   margin: 0;
-  color: #64748b;
+  color: #5b6877;
   font-size: 14px;
   letter-spacing: 1px;
 }

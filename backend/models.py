@@ -209,6 +209,11 @@ class SystemSetting(Base):
     company_name = Column(String(128), nullable=True)
     contact_phone = Column(String(32), nullable=True)
     contact_email = Column(String(128), nullable=True)
+    service_model_name = Column(String(128), nullable=True)
+    service_model_provider = Column(String(64), nullable=True)
+    service_model_base_url = Column(String(255), nullable=True)
+    service_model_api_key = Column(String(255), nullable=True)
+    service_knowledge_base = Column(Text, nullable=True)
     updated_by = Column(Integer, ForeignKey("users.id"), nullable=True)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 

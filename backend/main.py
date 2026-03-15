@@ -6,13 +6,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
 from sqlalchemy import inspect, text
+from passlib.context import CryptContext
 
-from backend.models import Base, engine
+from backend.models import Base, SessionLocal, User, UserRole, engine
 from backend.routers import auth, product_admin, trace, user_admin, logs, farmer, logistics, factory, store, approval, system_settings, blockchain_admin
 
 
 # 创建数据库表
 Base.metadata.create_all(bind=engine)
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 
 def ensure_schema_updates():
@@ -27,6 +29,13 @@ def ensure_schema_updates():
       "user_profile_change_requests": [("avatar_url", "VARCHAR(255)")],
       "onboarding_applications": [("avatar_url", "VARCHAR(255)")],
       "products_v2": [("scan_count", "INTEGER NOT NULL DEFAULT 0"), ("trace_view_count", "INTEGER NOT NULL DEFAULT 0")],
+      "system_settings": [
+          ("service_model_name", "VARCHAR(128)"),
+          ("service_model_provider", "VARCHAR(64)"),
+          ("service_model_base_url", "VARCHAR(255)"),
+          ("service_model_api_key", "VARCHAR(255)"),
+          ("service_knowledge_base", "TEXT"),
+      ],
     }
 
     with engine.begin() as conn:
@@ -40,7 +49,49 @@ def ensure_schema_updates():
                 conn.execute(text(f"ALTER TABLE {table_name} ADD COLUMN {column_name} {column_type}"))
 
 
+def ensure_default_users():
+    """
+    2026-03-15
+    当前启动页会展示默认测试账号，所以后端启动时必须保证这些账号真实存在。
+    这里按“缺谁补谁”的方式初始化，避免用户第一次运行就看到 401，
+    也避免覆盖已经改过密码或资料的现有账号。
+    """
+    default_users = [
+        ("admin", "123123", UserRole.SUPER_ADMIN, "系统管理员", "平台管理中心", "13800000000"),
+        ("farmer01", "123123", UserRole.FARMER, "张三", "示范种植基地", "13800000001"),
+        ("logistics01", "123123", UserRole.LOGISTICS, "李四", "顺丰冷链", "13800000002"),
+        ("factory01", "123123", UserRole.FACTORY, "王五", "鲜果加工厂", "13800000003"),
+        ("store01", "123123", UserRole.STORE, "赵六", "社区生鲜店", "13800000004"),
+    ]
+
+    db = SessionLocal()
+    try:
+        existing_users = {
+            user.username: user
+            for user in db.query(User).filter(User.username.in_([item[0] for item in default_users])).all()
+        }
+
+        for username, password, role, real_name, company_name, contact_phone in default_users:
+            if username in existing_users:
+                continue
+            db.add(
+                User(
+                    username=username,
+                    password_hash=pwd_context.hash(password),
+                    role=role,
+                    real_name=real_name,
+                    company_name=company_name,
+                    contact_phone=contact_phone,
+                    is_active=True,
+                )
+            )
+        db.commit()
+    finally:
+        db.close()
+
+
 ensure_schema_updates()
+ensure_default_users()
 
 app = FastAPI(title="Agricultural Traceability System - QR Chain")
 
