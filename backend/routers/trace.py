@@ -5,6 +5,7 @@ from typing import Optional, List
 from datetime import datetime
 import json
 import hashlib
+from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import Request as UrlRequest, urlopen
 
@@ -17,9 +18,9 @@ from backend.models import (
     BlockchainBlock, get_db
 )
 from backend.routers.auth import get_current_user
-from backend.file_service import save_multiple_files
-from backend.logger_service import log_operation
-from backend.url_builder import build_stage_qr_url, build_consumer_trace_url
+from backend.services.file_service import save_multiple_files
+from backend.services.logger_service import log_operation
+from backend.services.url_builder import build_stage_qr_url, build_consumer_trace_url
 
 
 router = APIRouter(prefix="/api/trace", tags=["trace"])
@@ -27,6 +28,7 @@ router = APIRouter(prefix="/api/trace", tags=["trace"])
 
 class ScanResponse(BaseModel):
     """扫码响应"""
+    product_id: int
     product_code: str
     product_name: str
     category: Optional[str] = None
@@ -156,6 +158,18 @@ def build_public_file_urls(request: Request | None, paths: list[str]) -> list[st
     return [url for url in (build_public_file_url(request, path) for path in paths) if url]
 
 
+def get_qrcode_dir() -> Path:
+    """
+    2026-03-15
+    二维码物理目录统一收敛到 backend/qrcodes。
+    对外返回的路径仍保持 qrcodes/...（由 app.py 挂载到 /qrcodes）。
+    """
+    backend_dir = Path(__file__).resolve().parents[1]
+    qrcode_dir = backend_dir / "qrcodes"
+    qrcode_dir.mkdir(parents=True, exist_ok=True)
+    return qrcode_dir
+
+
 @router.get("/reverse-geocode", response_model=ReverseGeocodeResponse)
 def reverse_geocode(lat: float, lon: float):
     """
@@ -275,6 +289,7 @@ def scan_product(
     expected_stage = stage_map.get(product.current_status, "completed")
     
     return ScanResponse(
+        product_id=product.id,
         product_code=product.product_code,
         product_name=product.product_name,
         category=product.category,
@@ -414,12 +429,11 @@ async def farmer_submit(
     
     # 生成运输方二维码
     import qrcode
-    from pathlib import Path
     
-    logistics_qr_url = build_stage_qr_url(product_code, "logistics")
+    base_url = str(request.base_url) if request else None
+    logistics_qr_url = build_stage_qr_url(product_code, "logistics", base_url=base_url)
     
-    qrcode_dir = Path("qrcodes")
-    qrcode_dir.mkdir(exist_ok=True)
+    qrcode_dir = get_qrcode_dir()
     
     qr = qrcode.QRCode(version=1, box_size=10, border=4)
     qr.add_data(logistics_qr_url)
@@ -527,10 +541,10 @@ async def logistics_submit(
     import qrcode
     from pathlib import Path
     
-    factory_qr_url = build_stage_qr_url(product_code, "factory")
+    base_url = str(request.base_url) if request else None
+    factory_qr_url = build_stage_qr_url(product_code, "factory", base_url=base_url)
     
-    qrcode_dir = Path("qrcodes")
-    qrcode_dir.mkdir(exist_ok=True)
+    qrcode_dir = get_qrcode_dir()
     
     qr = qrcode.QRCode(version=1, box_size=10, border=4)
     qr.add_data(factory_qr_url)
@@ -637,10 +651,10 @@ async def factory_submit(
     import qrcode
     from pathlib import Path
     
-    store_qr_url = build_stage_qr_url(product_code, "store")
+    base_url = str(request.base_url) if request else None
+    store_qr_url = build_stage_qr_url(product_code, "store", base_url=base_url)
     
-    qrcode_dir = Path("qrcodes")
-    qrcode_dir.mkdir(exist_ok=True)
+    qrcode_dir = get_qrcode_dir()
     
     qr = qrcode.QRCode(version=1, box_size=10, border=4)
     qr.add_data(store_qr_url)
@@ -746,10 +760,10 @@ async def store_submit(
     import qrcode
     from pathlib import Path
     
-    consumer_qr_url = build_consumer_trace_url(product_code)
+    base_url = str(request.base_url) if request else None
+    consumer_qr_url = build_consumer_trace_url(product_code, base_url=base_url)
     
-    qrcode_dir = Path("qrcodes")
-    qrcode_dir.mkdir(exist_ok=True)
+    qrcode_dir = get_qrcode_dir()
     
     qr = qrcode.QRCode(version=1, box_size=10, border=4)
     qr.add_data(consumer_qr_url)

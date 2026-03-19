@@ -1,142 +1,58 @@
 """
-新版溯源系统主应用 - 链式二维码流程
+农产品溯源系统 - 主启动文件
+直接运行: python -m backend.main
 """
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
+from __future__ import annotations
+
+import sys
 from pathlib import Path
-from sqlalchemy import inspect, text
-from passlib.context import CryptContext
 
-from backend.models import Base, SessionLocal, User, UserRole, engine
-from backend.routers import auth, product_admin, trace, user_admin, logs, farmer, logistics, factory, store, approval, system_settings, blockchain_admin
+import uvicorn
 
-
-# 创建数据库表
-Base.metadata.create_all(bind=engine)
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-
-
-def ensure_schema_updates():
-    """
-    2026-03-12
-    当前项目还没有正式迁移系统，新增字段需要在启动时补齐。
-    这里只做最小增量补列，避免老库直接跑新代码时报缺字段。
-    """
-    inspector = inspect(engine)
-    column_updates = {
-      "users": [("avatar_url", "VARCHAR(255)")],
-      "user_profile_change_requests": [("avatar_url", "VARCHAR(255)")],
-      "onboarding_applications": [("avatar_url", "VARCHAR(255)")],
-      "products_v2": [("scan_count", "INTEGER NOT NULL DEFAULT 0"), ("trace_view_count", "INTEGER NOT NULL DEFAULT 0")],
-      "system_settings": [
-          ("service_model_name", "VARCHAR(128)"),
-          ("service_model_provider", "VARCHAR(64)"),
-          ("service_model_base_url", "VARCHAR(255)"),
-          ("service_model_api_key", "VARCHAR(255)"),
-          ("service_knowledge_base", "TEXT"),
-      ],
-    }
-
-    with engine.begin() as conn:
-        for table_name, columns in column_updates.items():
-            if not inspector.has_table(table_name):
-                continue
-            existing_columns = {column["name"] for column in inspector.get_columns(table_name)}
-            for column_name, column_type in columns:
-                if column_name in existing_columns:
-                    continue
-                conn.execute(text(f"ALTER TABLE {table_name} ADD COLUMN {column_name} {column_type}"))
-
-
-def ensure_default_users():
+if __name__ == "__main__":
     """
     2026-03-15
-    当前启动页会展示默认测试账号，所以后端启动时必须保证这些账号真实存在。
-    这里按“缺谁补谁”的方式初始化，避免用户第一次运行就看到 401，
-    也避免覆盖已经改过密码或资料的现有账号。
+    兼容直接执行 `python backend/main.py` 的场景：
+    - 直接执行时，`sys.path[0]` 往往是 `.../backend`，此时 `backend` 包不可见，
+      会触发 `ModuleNotFoundError: No module named 'backend'`。
+    - 这里把项目根目录（backend 的父目录）加入 sys.path，确保 `backend.*` 可导入。
+    - 注意：保持对 `python -m backend.main` 的兼容，不影响现有部署脚本。
     """
-    default_users = [
-        ("admin", "123123", UserRole.SUPER_ADMIN, "系统管理员", "平台管理中心", "13800000000"),
-        ("farmer01", "123123", UserRole.FARMER, "张三", "示范种植基地", "13800000001"),
-        ("logistics01", "123123", UserRole.LOGISTICS, "李四", "顺丰冷链", "13800000002"),
-        ("factory01", "123123", UserRole.FACTORY, "王五", "鲜果加工厂", "13800000003"),
-        ("store01", "123123", UserRole.STORE, "赵六", "社区生鲜店", "13800000004"),
-    ]
+    project_root = Path(__file__).resolve().parents[1]
+    project_root_str = str(project_root)
+    if project_root_str not in sys.path:
+        sys.path.insert(0, project_root_str)
 
-    db = SessionLocal()
     try:
-        existing_users = {
-            user.username: user
-            for user in db.query(User).filter(User.username.in_([item[0] for item in default_users])).all()
-        }
+        # 先在主进程导入一次，能更早暴露依赖缺失，并给出更友好的指引。
+        import backend.app  # noqa: F401
+    except ModuleNotFoundError as exc:
+        missing = getattr(exc, "name", "") or str(exc)
+        print("\n启动失败：缺少 Python 依赖 ->", missing)
+        print("建议：先安装依赖/激活虚拟环境，再启动后端：")
+        print("  bash scripts/deploy_static.sh")
+        print("  bash scripts/start_backend.sh\n")
+        sys.exit(1)
 
-        for username, password, role, real_name, company_name, contact_phone in default_users:
-            if username in existing_users:
-                continue
-            db.add(
-                User(
-                    username=username,
-                    password_hash=pwd_context.hash(password),
-                    role=role,
-                    real_name=real_name,
-                    company_name=company_name,
-                    contact_phone=contact_phone,
-                    is_active=True,
-                )
-            )
-        db.commit()
-    finally:
-        db.close()
+    print("=" * 60)
+    print("🚀 启动农产品区块链溯源系统")
+    print("=" * 60)
+    print("📍 后端地址: http://127.0.0.1:9002")
+    print("📍 API文档: http://127.0.0.1:9002/docs")
+    print("=" * 60)
+    print("\n测试账号:")
+    print("  管理员: admin / 123123")
+    print("  农户: farmer01 / 123123")
+    print("  运输: logistics01 / 123123")
+    print("  工厂: factory01 / 123123")
+    print("  商店: store01 / 123123")
+    print("\n按 Ctrl+C 停止服务器\n")
+    print("=" * 60)
 
-
-ensure_schema_updates()
-ensure_default_users()
-
-app = FastAPI(title="Agricultural Traceability System - QR Chain")
-
-# CORS
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-# 静态文件服务
-upload_dir = Path("uploads")
-upload_dir.mkdir(exist_ok=True)
-app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
-
-qrcode_dir = Path("qrcodes")
-qrcode_dir.mkdir(exist_ok=True)
-app.mount("/qrcodes", StaticFiles(directory="qrcodes"), name="qrcodes")
-
-# 注册路由
-app.include_router(auth.router)  # 认证
-app.include_router(product_admin.router)  # 管理员商品管理
-app.include_router(farmer.router)  # 农户
-app.include_router(logistics.router)  # 运输方
-app.include_router(factory.router)  # 工厂
-app.include_router(store.router)  # 商店
-app.include_router(trace.router)  # 溯源链
-app.include_router(user_admin.router)  # 用户管理
-app.include_router(logs.router)  # 操作日志
-app.include_router(approval.router)  # 审核与入驻
-app.include_router(system_settings.router)  # 系统配置
-app.include_router(blockchain_admin.router)  # 区块链看板
-
-
-@app.get("/")
-def root():
-    return {
-        "message": "Agricultural Traceability System",
-        "version": "2.0",
-        "description": "QR Code Chain-based Traceability"
-    }
-
-
-@app.get("/health")
-def health_check():
-    return {"status": "healthy"}
+    uvicorn.run(
+        "backend.app:app",
+        host="0.0.0.0",
+        port=9002,
+        reload=True,
+        log_level="info"
+    )

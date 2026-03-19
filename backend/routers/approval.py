@@ -10,7 +10,7 @@ import json
 import secrets
 from typing import Optional
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status, Request
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -25,8 +25,8 @@ from backend.models import (
     get_db,
 )
 from backend.routers.auth import get_current_admin_or_above, get_current_user, get_password_hash
-from backend.file_service import save_upload_file
-from backend.url_builder import build_onboarding_invite_url
+from backend.services.file_service import save_upload_file
+from backend.services.url_builder import build_onboarding_invite_url
 
 
 router = APIRouter(prefix="/api", tags=["approval"])
@@ -221,6 +221,7 @@ def create_onboarding_invite(
     payload: InviteCreate,
     db: Session = Depends(get_db),
     current_admin: User = Depends(get_current_admin_or_above),
+    request: Request = None,
 ):
     try:
         role = UserRole(payload.role)
@@ -240,13 +241,14 @@ def create_onboarding_invite(
     db.add(invite)
     db.commit()
     db.refresh(invite)
+    base_url = str(request.base_url) if request else None
     return {
         "id": invite.id,
         "token": invite.token,
         "role": invite.role.value,
         "department_name": invite.department_name,
         "expires_at": invite.expires_at,
-        "invite_url": build_onboarding_invite_url(invite.token),
+        "invite_url": build_onboarding_invite_url(invite.token, base_url=base_url),
         "status": invite.status.value,
     }
 
@@ -255,8 +257,10 @@ def create_onboarding_invite(
 def list_onboarding_invites(
     db: Session = Depends(get_db),
     current_admin: User = Depends(get_current_admin_or_above),
+    request: Request = None,
 ):
     rows = db.query(OnboardingInvite).order_by(OnboardingInvite.created_at.desc()).all()
+    base_url = str(request.base_url) if request else None
     return [
         {
             "id": row.id,
@@ -266,7 +270,7 @@ def list_onboarding_invites(
             "status": row.status.value,
             "expires_at": row.expires_at,
             "created_at": row.created_at,
-            "invite_url": build_onboarding_invite_url(row.token),
+            "invite_url": build_onboarding_invite_url(row.token, base_url=base_url),
         }
         for row in rows
     ]

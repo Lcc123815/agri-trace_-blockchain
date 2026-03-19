@@ -1,12 +1,12 @@
-import os
 import uuid
 from typing import List
 from fastapi import UploadFile
 from pathlib import Path
 
 
-UPLOAD_DIR = Path("uploads")
-UPLOAD_DIR.mkdir(exist_ok=True)
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+UPLOAD_DIR = BACKEND_DIR / "uploads"
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 
 async def save_upload_file(file: UploadFile, subdir: str = "") -> str:
@@ -25,8 +25,11 @@ async def save_upload_file(file: UploadFile, subdir: str = "") -> str:
     with open(file_path, "wb") as f:
         f.write(content)
     
-    # 返回相对路径
-    return str(file_path.relative_to(UPLOAD_DIR.parent))
+    # 返回相对路径（对外约定固定为 uploads/...，不暴露 backend 物理目录）
+    public_subdir = subdir.strip("/").strip()
+    if public_subdir:
+        return f"uploads/{public_subdir}/{filename}"
+    return f"uploads/{filename}"
 
 
 async def save_multiple_files(files: List[UploadFile], subdir: str = "") -> List[str]:

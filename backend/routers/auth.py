@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from backend.models import User, UserRole, get_db
-from backend.file_service import save_upload_file
+from backend.services.file_service import save_upload_file
 
 
 SECRET_KEY = "CHANGE_THIS_SECRET_KEY_IN_PRODUCTION"
@@ -17,7 +17,7 @@ ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24
 
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+pwd_context = CryptContext(schemes=["pbkdf2_sha256"], deprecated="auto")
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/token")
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -54,6 +54,13 @@ class UserProfileUpdate(BaseModel):
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
+    """
+    2026-03-15
+    线上/本地环境里 bcrypt 后端经常出现兼容问题（例如版本探测失败或长密码处理差异），
+    会让登录接口不稳定甚至直接 500。
+    当前项目默认测试账号以演示为主，这里统一使用纯 Python 可用的 pbkdf2_sha256，
+    确保在不同机器上可稳定 hash/verify。
+    """
     return pwd_context.verify(plain_password, hashed_password)
 
 

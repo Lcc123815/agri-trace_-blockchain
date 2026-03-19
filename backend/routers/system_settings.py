@@ -3,13 +3,15 @@ from typing import Optional, List
 import json
 from urllib import request as urllib_request
 from urllib.error import HTTPError, URLError
+import socket
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from backend.models import SystemSetting, User, get_db
+from backend.models import Product, SystemSetting, TraceStage, User, get_db
 from backend.routers.auth import get_current_admin
+from backend.services.file_service import save_upload_file
 
 
 router = APIRouter(prefix="/api/admin/system-settings", tags=["admin-system-settings"])
@@ -18,6 +20,7 @@ router = APIRouter(prefix="/api/admin/system-settings", tags=["admin-system-sett
 class SystemSettingOut(BaseModel):
     system_name: str
     system_subtitle: Optional[str] = None
+    system_logo_url: Optional[str] = None
     company_name: Optional[str] = None
     contact_phone: Optional[str] = None
     contact_email: Optional[str] = None
@@ -29,9 +32,19 @@ class SystemSettingOut(BaseModel):
     updated_at: Optional[datetime] = None
 
 
+class PublicSystemSettingOut(BaseModel):
+    system_name: str
+    system_subtitle: Optional[str] = None
+    system_logo_url: Optional[str] = None
+    company_name: Optional[str] = None
+    contact_phone: Optional[str] = None
+    contact_email: Optional[str] = None
+
+
 class SystemSettingUpdate(BaseModel):
     system_name: str
     system_subtitle: Optional[str] = None
+    system_logo_url: Optional[str] = None
     company_name: Optional[str] = None
     contact_phone: Optional[str] = None
     contact_email: Optional[str] = None
@@ -45,6 +58,8 @@ class SystemSettingUpdate(BaseModel):
 class ServiceChatTestIn(BaseModel):
     message: str
     history: Optional[List[dict]] = None
+    product_id: Optional[int] = None
+    product_code: Optional[str] = None
 
 
 def _get_or_create_setting(db: Session) -> SystemSetting:
@@ -64,7 +79,68 @@ def _get_or_create_setting(db: Session) -> SystemSetting:
     return setting
 
 
-def _request_service_chat(setting: SystemSetting, user_message: str, history: Optional[List[dict]] = None):
+@router.get("/public", response_model=PublicSystemSettingOut)
+def get_public_system_setting(db: Session = Depends(get_db)):
+    """
+    2026-03-19
+    登录页和公共页也要展示系统名称与 Logo，
+    这里单独放一个无鉴权读取接口，只暴露展示层需要的系统配置。
+    不把管理员私有的 AI 配置依赖绑进公共页面，避免登录前就 401。
+    """
+    setting = _get_or_create_setting(db)
+    return setting
+
+
+def _build_product_context(db: Session, product_id: Optional[int], product_code: Optional[str]) -> str:
+    product = None
+    if product_id:
+        product = db.query(Product).filter(Product.id == product_id).first()
+    if not product and product_code:
+        product = db.query(Product).filter(Product.product_code == product_code.strip()).first()
+    if not product:
+        return "当前未提供可匹配的商品上下文。"
+
+    stages = db.query(TraceStage).filter(
+        TraceStage.product_code == product.product_code
+    ).order_by(TraceStage.stage_order.asc(), TraceStage.created_at.asc()).all()
+
+    stage_lines = []
+    for stage in stages:
+        try:
+            stage_data = json.loads(stage.stage_data) if stage.stage_data else {}
+        except Exception:
+            stage_data = {}
+        brief_data = "；".join(
+            f"{key}: {value}"
+            for key, value in list(stage_data.items())[:6]
+            if value not in (None, "", "null", "undefined")
+        ) or "暂无补充字段"
+        stage_lines.append(
+            f"- 环节: {stage.stage_type.value}；操作人: {stage.operator_name or '未知'}；"
+            f"单位: {stage.operator_company or '未填写'}；时间: {stage.created_at.isoformat()}；"
+            f"数据: {brief_data}"
+        )
+
+    return (
+        f"当前商品资料如下：\n"
+        f"- 商品ID: {product.id}\n"
+        f"- 商品编号: {product.product_code}\n"
+        f"- 商品名称: {product.product_name}\n"
+        f"- 类别: {product.category or '未填写'}\n"
+        f"- 描述: {product.description or '未填写'}\n"
+        f"- 当前状态: {product.current_status.value}\n"
+        f"- 扫码次数: {product.scan_count or 0}\n"
+        f"- 查看次数: {product.trace_view_count or 0}\n"
+        f"- 流转环节:\n{chr(10).join(stage_lines) if stage_lines else '- 暂无环节记录'}"
+    )
+
+
+def _request_service_chat(
+    setting: SystemSetting,
+    user_message: str,
+    history: Optional[List[dict]] = None,
+    product_context: Optional[str] = None,
+):
     base_url = (setting.service_model_base_url or "").strip()
     api_key = (setting.service_model_api_key or "").strip()
     model_name = (setting.service_model_name or "").strip()
@@ -80,10 +156,13 @@ def _request_service_chat(setting: SystemSetting, user_message: str, history: Op
 
     endpoint = f"{base_url.rstrip('/')}/chat/completions"
     system_prompt = (
-        "你是农产品溯源平台的职能客服。"
-        "请优先依据下面的知识库配置回答，不要编造系统里没有的规则。"
-        "回答尽量简洁、好懂，适合普通用户。\n\n"
+        "你是农产品溯源平台的在线客服。"
+        "你的语气要客气、温柔、耐心，像认真接待用户的人工客服。"
+        "请优先依据下面的知识库配置和商品上下文回答，不要编造系统里没有的规则。"
+        "如果用户问的是当前商品，就先结合当前商品资料解释；如果资料里没有，就明确说暂时查不到。"
+        "回答尽量简洁、好懂，并给出明确下一步建议。\n\n"
         f"知识库配置：\n{(setting.service_knowledge_base or '').strip() or '未配置知识库内容'}"
+        f"\n\n商品上下文：\n{(product_context or '').strip() or '当前没有可用的商品上下文'}"
     )
     messages = [{"role": "system", "content": system_prompt}]
     for item in (history or [])[-8:]:
@@ -111,7 +190,7 @@ def _request_service_chat(setting: SystemSetting, user_message: str, history: Op
     )
 
     try:
-        with urllib_request.urlopen(req, timeout=30) as resp:
+        with urllib_request.urlopen(req, timeout=60) as resp:
             result = json.loads(resp.read().decode("utf-8"))
     except HTTPError as error:
         raw = error.read().decode("utf-8", errors="ignore")
@@ -122,7 +201,11 @@ def _request_service_chat(setting: SystemSetting, user_message: str, history: Op
             detail = raw or f"模型服务请求失败 ({error.code})"
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=detail)
     except URLError as error:
+        if isinstance(getattr(error, "reason", None), socket.timeout):
+            raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail="模型响应超时，请稍后重试，或换一个更快的模型")
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=f"模型服务连接失败：{error.reason}")
+    except socket.timeout:
+        raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail="模型响应超时，请稍后重试，或换一个更快的模型")
     except Exception as error:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=f"模型服务调用失败：{error}")
 
@@ -161,6 +244,7 @@ def update_system_setting(
     setting = _get_or_create_setting(db)
     setting.system_name = payload.system_name.strip() or "农产品溯源管理系统"
     setting.system_subtitle = (payload.system_subtitle or "").strip() or None
+    setting.system_logo_url = (payload.system_logo_url or "").strip() or None
     setting.company_name = (payload.company_name or "").strip() or None
     setting.contact_phone = (payload.contact_phone or "").strip() or None
     setting.contact_email = (payload.contact_email or "").strip() or None
@@ -177,6 +261,27 @@ def update_system_setting(
     return setting
 
 
+@router.post("/logo")
+async def upload_system_logo(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_admin: User = Depends(get_current_admin),
+):
+    """
+    2026-03-19
+    系统 Logo 需要在登录页和后台壳子里直接复用，所以单独提供上传接口。
+    这里只改系统配置里的 logo 路径，不混进普通表单保存，避免每次保存基础信息都重复传文件。
+    """
+    setting = _get_or_create_setting(db)
+    logo_path = await save_upload_file(file, "logos/system")
+    setting.system_logo_url = logo_path
+    setting.updated_by = current_admin.id
+    db.add(setting)
+    db.commit()
+    db.refresh(setting)
+    return {"system_logo_url": setting.system_logo_url}
+
+
 @router.post("/test-chat")
 def test_service_chat(
     payload: ServiceChatTestIn,
@@ -190,7 +295,8 @@ def test_service_chat(
     """
     _ = current_admin
     setting = _get_or_create_setting(db)
-    return _request_service_chat(setting, payload.message.strip(), payload.history)
+    product_context = _build_product_context(db, payload.product_id, payload.product_code)
+    return _request_service_chat(setting, payload.message.strip(), payload.history, product_context)
 
 
 @router.post("/public-chat")
@@ -204,4 +310,5 @@ def public_service_chat(
     这里只开放单轮问答，且只读取后台已经保存好的模型和知识库配置。
     """
     setting = _get_or_create_setting(db)
-    return _request_service_chat(setting, payload.message.strip(), payload.history)
+    product_context = _build_product_context(db, payload.product_id, payload.product_code)
+    return _request_service_chat(setting, payload.message.strip(), payload.history, product_context)

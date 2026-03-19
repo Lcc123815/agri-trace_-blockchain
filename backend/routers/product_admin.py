@@ -5,6 +5,7 @@ from typing import List, Optional
 from datetime import datetime
 import json
 import uuid
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, File, Form, status
 from pydantic import BaseModel
@@ -14,10 +15,10 @@ from backend.models import (
     Product, TraceStage, StageType, ProductStatus, User, UserRole, get_db
 )
 from backend.routers.auth import get_current_user, get_password_hash
-from backend.qrcode_service import generate_qrcode
-from backend.file_service import save_multiple_files
-from backend.logger_service import log_operation
-from backend.url_builder import build_stage_qr_url, build_consumer_trace_url
+from backend.services.qrcode_service import generate_qrcode
+from backend.services.file_service import save_multiple_files
+from backend.services.logger_service import log_operation
+from backend.services.url_builder import build_stage_qr_url, build_consumer_trace_url
 
 
 router = APIRouter(prefix="/api/admin/products", tags=["admin-products"])
@@ -65,6 +66,13 @@ def check_admin_role(user: User):
         )
 
 
+def get_qrcode_dir() -> Path:
+    backend_dir = Path(__file__).resolve().parents[1]
+    qrcode_dir = backend_dir / "qrcodes"
+    qrcode_dir.mkdir(parents=True, exist_ok=True)
+    return qrcode_dir
+
+
 @router.post("/create", response_model=ProductOut)
 async def create_product(
     product_name: str = Form(...),
@@ -103,13 +111,12 @@ async def create_product(
     
     # 生成农户扫码二维码并保存到文件
     import qrcode
-    from pathlib import Path
     
-    farmer_qr_url = build_stage_qr_url(product_code, "farmer")
+    base_url = str(request.base_url) if request else None
+    farmer_qr_url = build_stage_qr_url(product_code, "farmer", base_url=base_url)
     
     # 创建 qrcodes 目录
-    qrcode_dir = Path("qrcodes")
-    qrcode_dir.mkdir(exist_ok=True)
+    qrcode_dir = get_qrcode_dir()
     
     # 生成二维码
     qr = qrcode.QRCode(version=1, box_size=10, border=4)
@@ -268,6 +275,7 @@ def get_product_detail(
 def get_product_qrcode(
     product_code: str,
     db: Session = Depends(get_db),
+    request: Request = None,
 ):
     """获取商品当前阶段的二维码（公开访问）"""
     from fastapi.responses import FileResponse
@@ -297,10 +305,11 @@ def get_product_qrcode(
     }
     
     stage = stage_map.get(product.current_status, "consumer")
+    base_url = str(request.base_url) if request else None
     if stage == "consumer":
-        qr_url = build_consumer_trace_url(product_code)
+        qr_url = build_consumer_trace_url(product_code, base_url=base_url)
     else:
-        qr_url = build_stage_qr_url(product_code, stage)
+        qr_url = build_stage_qr_url(product_code, stage, base_url=base_url)
 
     return generate_qrcode(qr_url, size=10)
 

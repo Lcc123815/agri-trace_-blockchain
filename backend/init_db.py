@@ -1,16 +1,16 @@
 """
 数据库初始化脚本
-直接运行: python3 init_db.py
+直接运行: python3 -m backend.init_db
 """
-from backend.main import ensure_default_users, ensure_schema_updates
+from backend.app import ensure_default_users, ensure_schema_updates
 from backend.models import Base, engine
 
 
 def main():
     """
     2026-03-15
-    README 里已经约定了 `python3 init_db.py` 作为初始化入口。
-    这里显式提供脚本，避免文档写了但文件不存在，第一次运行就卡住。
+    初始化入口已经移到 backend 包内，避免项目根目录继续堆脚本。
+    保持单独脚本是为了首次部署时能显式补库和补默认账号。
     """
     Base.metadata.create_all(bind=engine)
     ensure_schema_updates()

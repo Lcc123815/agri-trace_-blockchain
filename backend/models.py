@@ -1,6 +1,8 @@
 """
 新版溯源系统数据模型 - 链式二维码流程
 """
+import os
+from pathlib import Path
 from datetime import datetime
 from enum import Enum
 
@@ -18,7 +20,20 @@ from sqlalchemy import (
 from sqlalchemy.orm import declarative_base, relationship, sessionmaker
 
 
-SQLALCHEMY_DATABASE_URL = "sqlite:///./traceability.db"
+"""
+2026-03-15
+数据库文件默认收拢到 backend/data，避免项目根目录继续堆运行时产物。
+这里仍保留环境变量覆盖能力，后续切 MySQL/PostgreSQL 或自定义路径时不用再改代码。
+"""
+_database_url = os.getenv("DATABASE_URL")
+if _database_url:
+    SQLALCHEMY_DATABASE_URL = _database_url
+else:
+    backend_dir = Path(__file__).resolve().parent
+    data_dir = backend_dir / "data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    db_path = (data_dir / "traceability.db").resolve()
+    SQLALCHEMY_DATABASE_URL = f"sqlite:///{db_path.as_posix()}"
 
 engine = create_engine(
     SQLALCHEMY_DATABASE_URL,
@@ -206,6 +221,7 @@ class SystemSetting(Base):
     id = Column(Integer, primary_key=True, index=True)
     system_name = Column(String(128), nullable=False, default="农产品溯源管理系统")
     system_subtitle = Column(String(255), nullable=True)
+    system_logo_url = Column(String(255), nullable=True)
     company_name = Column(String(128), nullable=True)
     contact_phone = Column(String(32), nullable=True)
     contact_email = Column(String(128), nullable=True)

@@ -11,7 +11,7 @@ from urllib.parse import urlencode
 
 MOBILE_APP_BASE_URL = os.getenv(
     "MOBILE_APP_BASE_URL",
-    "http://127.0.0.1:3001/#",
+    "http://127.0.0.1:9002/work/#",
 )
 
 
@@ -27,41 +27,48 @@ def _join_hash_path(base_url: str, path: str) -> str:
     return f"{cleaned_base}#{cleaned_path}"
 
 
-def _page_url(path: str, env_name: str) -> str:
+def _page_url(path: str, env_name: str, base_url: str | None = None) -> str:
     override = os.getenv(env_name)
     if override:
         return override
+    if base_url:
+        return _join_hash_path(f"{base_url.rstrip('/')}/work/#", path)
     return _join_hash_path(MOBILE_APP_BASE_URL, path)
 
 
 MOBILE_SCAN_BASE_URL = _page_url("/pages/submit/index", "MOBILE_SCAN_BASE_URL")
 CONSUMER_TRACE_BASE_URL = os.getenv(
     "CONSUMER_TRACE_BASE_URL",
-    "http://127.0.0.1:3002/#/pages/trace/index",
+    "http://127.0.0.1:9002/trace",
 )
 MOBILE_ONBOARDING_BASE_URL = _page_url("/pages/onboarding/index", "MOBILE_ONBOARDING_BASE_URL")
 
 
-def build_stage_qr_url(product_code: str, stage: str) -> str:
+def build_stage_qr_url(product_code: str, stage: str, base_url: str | None = None) -> str:
     """生成业务角色扫码后的移动端落地地址。"""
+    base = _page_url("/pages/submit/index", "MOBILE_SCAN_BASE_URL", base_url=base_url)
     return _append_query(
-        MOBILE_SCAN_BASE_URL,
+        base,
         {"product_code": product_code, "stage": stage},
     )
 
 
-def build_consumer_trace_url(product_code: str) -> str:
+def build_consumer_trace_url(product_code: str, base_url: str | None = None) -> str:
     """生成消费者查看溯源详情的落地地址。"""
+    base = os.getenv("CONSUMER_TRACE_BASE_URL")
+    if not base:
+        base = f"{base_url.rstrip('/')}/trace" if base_url else CONSUMER_TRACE_BASE_URL
     return _append_query(
-        CONSUMER_TRACE_BASE_URL,
-        {"product_code": product_code},
+        base,
+        {"code": product_code},
     )
 
 
-def build_onboarding_invite_url(token: str) -> str:
+def build_onboarding_invite_url(token: str, base_url: str | None = None) -> str:
     """生成公开入驻申请链接。"""
+    base = _page_url("/pages/onboarding/index", "MOBILE_ONBOARDING_BASE_URL", base_url=base_url)
     return _append_query(
-        MOBILE_ONBOARDING_BASE_URL,
+        base,
         {"token": token},
     )
 
