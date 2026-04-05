@@ -9,19 +9,28 @@
     {
       "path": "pages/workbench/index",
       "style": {
-        "navigationBarTitleText": "首页"
+        "navigationBarTitleText": "首页",
+        "navigationStyle": "custom"
       }
     },
     {
       "path": "pages/records/index",
       "style": {
-        "navigationBarTitleText": "记录"
+        "navigationBarTitleText": "记录",
+        "navigationStyle": "custom"
       }
     },
     {
       "path": "pages/profile/index",
       "style": {
-        "navigationBarTitleText": "我的"
+        "navigationBarTitleText": "我的",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/profile/manage",
+      "style": {
+        "navigationBarTitleText": "资料管理"
       }
     },
     {
@@ -46,13 +55,13 @@
   "globalStyle": {
     "navigationBarTextStyle": "black",
     "navigationBarTitleText": "农产品溯源移动端",
-    "navigationBarBackgroundColor": "#F5F7F2",
-    "backgroundColor": "#F5F7F2"
+    "navigationBarBackgroundColor": "#F5F9FF",
+    "backgroundColor": "#EDF4FF"
   },
   "tabBar": {
-    "color": "#8EA49E",
-    "selectedColor": "#5EA38C",
-    "backgroundColor": "#FCFEFD",
+    "color": "#7D938B",
+    "selectedColor": "#1877FF",
+    "backgroundColor": "#FDFEFD",
     "borderStyle": "black",
     "list": [
       {

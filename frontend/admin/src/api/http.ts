@@ -21,8 +21,9 @@ instance.interceptors.response.use(
     if (error.response && error.response.status === 401) {
       // token 失效或未登录，清理并跳转登录
       localStorage.removeItem('admin_token')
-      if (window.location.pathname !== '/login') {
-        window.location.href = '/login'
+      const path = window.location.pathname
+      if (!path.endsWith('/login')) {
+        window.location.href = '/admin/login'
       }
     }
     return Promise.reject(error)

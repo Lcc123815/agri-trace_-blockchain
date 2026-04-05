@@ -12,98 +12,100 @@
     </div>
 
     <div class="grid-panels">
-      <el-card shadow="never" class="panel-card">
-        <template #header>
-          <div class="panel-head">
-            <span>AI配置</span>
-            <el-tag effect="plain">模型接入</el-tag>
-          </div>
-        </template>
+      <div class="panel-column">
+        <el-card shadow="never" class="panel-card">
+          <template #header>
+            <div class="panel-head">
+              <span>AI配置</span>
+              <el-tag effect="plain">模型接入</el-tag>
+            </div>
+          </template>
 
-        <el-form :model="form" label-width="110px" class="settings-form">
-          <el-form-item label="服务商">
-            <el-input v-model="form.service_model_provider" placeholder="例如 SiliconFlow、Qwen、OpenAI 兼容平台" />
-          </el-form-item>
-          <el-form-item label="模型名称">
-            <el-input v-model="form.service_model_name" placeholder="例如 Qwen/Qwen3-VL-235B-A22B-Instruct" />
-          </el-form-item>
-          <el-form-item label="模型地址">
-            <el-input v-model="form.service_model_base_url" placeholder="例如 https://api.siliconflow.cn/v1" />
-          </el-form-item>
-          <el-form-item label="接口密钥">
-            <el-input v-model="form.service_model_api_key" type="password" show-password placeholder="输入 API Key" />
-          </el-form-item>
-        </el-form>
-      </el-card>
+          <el-form :model="form" label-width="110px" class="settings-form">
+            <el-form-item label="服务商">
+              <el-input v-model="form.service_model_provider" placeholder="例如 SiliconFlow、Qwen、OpenAI 兼容平台" />
+            </el-form-item>
+            <el-form-item label="模型名称">
+              <el-input v-model="form.service_model_name" placeholder="例如 Qwen/Qwen3-VL-235B-A22B-Instruct" />
+            </el-form-item>
+            <el-form-item label="模型地址">
+              <el-input v-model="form.service_model_base_url" placeholder="例如 https://api.siliconflow.cn/v1" />
+            </el-form-item>
+            <el-form-item label="接口密钥">
+              <el-input v-model="form.service_model_api_key" type="password" show-password placeholder="输入 API Key" />
+            </el-form-item>
+          </el-form>
+        </el-card>
 
-      <el-card shadow="never" class="panel-card">
-        <template #header>
-          <div class="panel-head">
-            <span>知识库配置</span>
-            <el-tag type="success" effect="plain">客服说明</el-tag>
-          </div>
-        </template>
+        <el-card shadow="never" class="panel-card">
+          <template #header>
+            <div class="panel-head">
+              <span>测试对话</span>
+              <el-tag type="info" effect="plain">单轮测试</el-tag>
+            </div>
+          </template>
 
-        <el-form :model="form" label-width="110px" class="settings-form">
-          <el-form-item label="客服说明">
-            <el-input
-              v-model="form.service_knowledge_base"
-              type="textarea"
-              :rows="16"
-              placeholder="直接写给 AI 看就行，例如：1. 只回答平台入驻、扫码流转、商品溯源、资料审核。2. 不要回答种植技术或法律承诺。3. 如果用户问不到这里的内容，就引导联系管理员。"
-            />
-          </el-form-item>
-        </el-form>
+          <div class="chat-box">
+            <div class="chat-bubble chat-bubble--user">
+              <strong>测试问题</strong>
+              <el-input
+                v-model="testMessage"
+                type="textarea"
+                :rows="4"
+                placeholder="例如：运输方扫码后为什么没有流转到工厂？"
+              />
+            </div>
 
-        <div class="tips-list">
-          <div class="tip-item">
-            <strong>建议写得像客服培训稿</strong>
-            <p>比如：用户问扫码为什么没流转，就先解释需要下一环节真实扫码确认，再提醒检查当前状态。</p>
-          </div>
-          <div class="tip-item">
-            <strong>明确能答什么</strong>
-            <p>例如：平台入驻、扫码流转、商品溯源、资料审核。</p>
-          </div>
-          <div class="tip-item">
-            <strong>明确不能乱答什么</strong>
-            <p>例如：种植技术、法律承诺、价格预测，答不上来就引导联系管理员。</p>
-          </div>
-        </div>
-      </el-card>
-    </div>
+            <div class="page-actions page-actions--left">
+              <el-button type="primary" @click="runTestChat" :loading="testing">发送测试</el-button>
+              <el-button @click="saveAll" :loading="saving">保存全部配置</el-button>
+            </div>
 
-    <div class="grid-panels">
-      <el-card shadow="never" class="panel-card">
-        <template #header>
-          <div class="panel-head">
-            <span>测试对话</span>
-            <el-tag type="info" effect="plain">单轮测试</el-tag>
+            <div class="chat-bubble chat-bubble--assistant">
+              <strong>模型回复</strong>
+              <p v-if="testReply">{{ testReply }}</p>
+              <p v-else class="placeholder-text">这里会显示模型返回内容，方便你检查 AI 配置和客服说明是否真正生效。</p>
+            </div>
           </div>
-        </template>
+        </el-card>
+      </div>
 
-        <div class="chat-box">
-          <div class="chat-bubble chat-bubble--user">
-            <strong>测试问题</strong>
-            <el-input
-              v-model="testMessage"
-              type="textarea"
-              :rows="4"
-              placeholder="例如：运输方扫码后为什么没有流转到工厂？"
-            />
-          </div>
+      <div class="panel-column">
+        <el-card shadow="never" class="panel-card">
+          <template #header>
+            <div class="panel-head">
+              <span>知识库配置</span>
+              <el-tag type="success" effect="plain">客服说明</el-tag>
+            </div>
+          </template>
 
-          <div class="page-actions page-actions--left">
-            <el-button type="primary" @click="runTestChat" :loading="testing">发送测试</el-button>
-            <el-button @click="saveAll" :loading="saving">保存全部配置</el-button>
-          </div>
+          <el-form :model="form" label-width="110px" class="settings-form">
+            <el-form-item label="客服说明">
+              <el-input
+                v-model="form.service_knowledge_base"
+                type="textarea"
+                :rows="16"
+                placeholder="直接写给 AI 看就行，例如：1. 只回答平台入驻、扫码流转、商品溯源、资料审核。2. 不要回答种植技术或法律承诺。3. 如果用户问不到这里的内容，就引导联系管理员。"
+              />
+            </el-form-item>
+          </el-form>
 
-          <div class="chat-bubble chat-bubble--assistant">
-            <strong>模型回复</strong>
-            <p v-if="testReply">{{ testReply }}</p>
-            <p v-else class="placeholder-text">这里会显示模型返回内容，方便你检查 AI 配置和客服说明是否真正生效。</p>
+          <div class="tips-list">
+            <div class="tip-item">
+              <strong>建议写得像客服培训稿</strong>
+              <p>比如：用户问扫码为什么没流转，就先解释需要下一环节真实扫码确认，再提醒检查当前状态。</p>
+            </div>
+            <div class="tip-item">
+              <strong>明确能答什么</strong>
+              <p>例如：平台入驻、扫码流转、商品溯源、资料审核。</p>
+            </div>
+            <div class="tip-item">
+              <strong>明确不能乱答什么</strong>
+              <p>例如：种植技术、法律承诺、价格预测，答不上来就引导联系管理员。</p>
+            </div>
           </div>
-        </div>
-      </el-card>
+        </el-card>
+      </div>
     </div>
   </div>
 </template>
@@ -120,6 +122,7 @@ const testReply = ref('')
 const form = ref({
   system_name: '',
   system_subtitle: '',
+  system_logo_url: '',
   company_name: '',
   contact_phone: '',
   contact_email: '',
@@ -135,6 +138,7 @@ async function loadSettings() {
   form.value = {
     system_name: res.data.system_name || '',
     system_subtitle: res.data.system_subtitle || '',
+    system_logo_url: res.data.system_logo_url || '',
     company_name: res.data.company_name || '',
     contact_phone: res.data.contact_phone || '',
     contact_email: res.data.contact_email || '',
@@ -168,13 +172,23 @@ async function runTestChat() {
   testing.value = true
   try {
     await saveAll()
-    const res = await http.post('/admin/system-settings/test-chat', {
-      message: testMessage.value,
-    })
+    const res = await http.post(
+      '/admin/system-settings/test-chat',
+      {
+        message: testMessage.value,
+      },
+      {
+        timeout: 70000,
+      },
+    )
     testReply.value = res.data.reply || ''
     ElMessage.success('测试成功')
   } catch (error: any) {
     testReply.value = ''
+    if (error?.code === 'ECONNABORTED') {
+      ElMessage.error('测试超时，当前模型响应太慢，请稍后重试或换更快的模型')
+      return
+    }
     ElMessage.error(error?.response?.data?.detail || '测试失败')
   } finally {
     testing.value = false
@@ -228,11 +242,19 @@ onMounted(async () => {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
+  align-items: start;
+}
+
+.panel-column {
+  display: grid;
+  gap: 16px;
+  align-content: start;
 }
 
 .panel-card {
   border-radius: 24px;
   border-color: #e6efeb;
+  height: fit-content;
 }
 
 .panel-head {

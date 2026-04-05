@@ -1,39 +1,47 @@
 <template>
-  <div class="h-screen w-full flex overflow-hidden font-sans">
-    <!-- 左侧品牌展示区 (浅绿色背景 + 装饰圆) -->
-    <div class="flex-1 hidden md:flex flex-col items-center justify-center relative bg-[#eefaf0]">
-      <!-- 装饰性背景圆形 -->
-      <div class="absolute -top-32 -left-20 w-[400px] h-[400px] rounded-full bg-[#dcf2e0] opacity-80 pointer-events-none"></div>
-      <div class="absolute bottom-12 right-12 w-[250px] h-[250px] rounded-full bg-[#dcf2e0] opacity-80 pointer-events-none"></div>
+  <div class="login-shell h-screen w-full flex overflow-hidden font-sans">
+    <div class="login-brand flex-1 hidden md:flex flex-col items-center justify-center relative">
+      <div class="login-brand__orb login-brand__orb--large"></div>
+      <div class="login-brand__orb login-brand__orb--small"></div>
 
-      <!-- 中心文案区 (图标已留空) -->
       <div class="z-10 flex flex-col items-center text-center px-8">
-        <!-- 留空的图标区域，保持占位高度 -->
-        <div class="w-32 h-32 mb-6"></div>
-        
-        <h2 class="text-[28px] font-bold text-gray-800 mb-4 tracking-wider">欢迎使用 农产品溯源系统</h2>
-        <p class="text-gray-500 tracking-widest text-sm">高效 · 透明 · 安全的农产品全链路管理平台</p>
+        <div class="login-brand__icon">
+          <img
+            v-if="systemSetting.system_logo_url"
+            :src="getResourceUrl(systemSetting.system_logo_url)"
+            alt="系统 Logo"
+            class="login-brand__logo-image"
+          />
+          <svg v-else class="w-9 h-9" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3l7 4v5c0 4.97-3.058 7.976-7 9-3.942-1.024-7-4.03-7-9V7l7-4z"></path>
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.5 12.5l1.8 1.8 3.7-4.1"></path>
+          </svg>
+        </div>
+
+        <h2 class="text-[30px] font-bold text-white mb-4 tracking-wide">欢迎使用{{ systemSetting.system_name || '农产品溯源系统' }}</h2>
+        <p class="login-brand__desc">{{ systemSetting.system_subtitle || '把商品建档、扫码流转、审核审批都收进一个更清楚的后台入口。' }}</p>
       </div>
     </div>
 
-    <!-- 右侧登录表单区 (利用flex自动撑满高度，内部再垂直居中) -->
-    <div class="w-full md:w-[420px] lg:w-[480px] bg-white shadow-[-10px_0_30px_rgba(0,0,0,0.05)] flex flex-col justify-center px-10 sm:px-14 relative z-20">
-      
-      <!-- 顶部盾牌Logo区 -->
+    <div class="login-panel w-full md:w-[420px] lg:w-[480px] flex flex-col justify-center px-10 sm:px-14 relative z-20">
       <div class="flex flex-col items-center mb-6 w-full">
-        <div class="w-16 h-16 rounded-full bg-[#f0fdf4] border-[3px] border-[#bbf7d0] flex items-center justify-center mb-4 text-[#22c55e]">
-          <!-- 安全/盾牌 图标 -->
-          <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <div class="login-panel__logo w-16 h-16 rounded-full flex items-center justify-center mb-4">
+          <img
+            v-if="systemSetting.system_logo_url"
+            :src="getResourceUrl(systemSetting.system_logo_url)"
+            alt="系统 Logo"
+            class="login-panel__logo-image"
+          />
+          <svg v-else class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>
           </svg>
         </div>
-        <h1 class="text-xl font-bold text-gray-800">农产品溯源系统</h1>
-        
-        <!-- 分割线 -->
+        <h1 class="text-xl font-bold text-slate-800">{{ systemSetting.system_name || '农产品溯源系统' }}</h1>
+
         <div class="flex items-center w-full mt-10 mb-2">
-          <div class="flex-1 h-px bg-gray-100"></div>
-          <span class="px-4 text-xs text-gray-400">账号登录</span>
-          <div class="flex-1 h-px bg-gray-100"></div>
+          <div class="flex-1 h-px bg-slate-100"></div>
+          <span class="px-4 text-xs text-slate-400">账号登录</span>
+          <div class="flex-1 h-px bg-slate-100"></div>
         </div>
       </div>
 
@@ -76,7 +84,7 @@
         <el-form-item>
           <el-button 
             type="primary" 
-            class="w-full !h-12 !text-base !font-medium !rounded-md !bg-[#3b82f6] hover:!bg-[#2563eb] !border-none transition-colors" 
+            class="login-submit w-full !h-12 !text-base !font-medium !rounded-md !border-none transition-colors" 
             :loading="loading" 
             @click="onSubmit"
           >
@@ -85,11 +93,10 @@
         </el-form-item>
       </el-form>
 
-      <!-- 底部辅助链接 -->
       <div class="flex justify-between items-center mt-2 text-xs text-gray-400">
-        <a href="#" class="hover:text-[#3b82f6] transition-colors">忘记密码？</a>
+        <a href="#" class="hover:text-[#39a77c] transition-colors">忘记密码？</a>
         <div>
-          还没有账号？<a href="#" class="text-[#3b82f6] hover:underline">立即注册</a>
+          还没有账号？<a href="#" class="text-[#39a77c] hover:underline">立即注册</a>
         </div>
       </div>
     </div>
@@ -97,10 +104,11 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import axios from 'axios'
+import { API_BASE_URL, getResourceUrl } from '@/config'
 
 const router = useRouter()
 
@@ -110,6 +118,25 @@ const form = reactive({
 })
 
 const loading = ref(false)
+const systemSetting = ref({
+  system_name: '农产品溯源系统',
+  system_subtitle: '',
+  system_logo_url: '',
+})
+
+async function loadPublicSystemSetting() {
+  try {
+    const res = await axios.get(`${API_BASE_URL}/api/admin/system-settings/public`)
+    systemSetting.value = {
+      system_name: res.data.system_name || '农产品溯源系统',
+      system_subtitle: res.data.system_subtitle || '',
+      system_logo_url: res.data.system_logo_url || '',
+    }
+    document.title = systemSetting.value.system_name || '农产品溯源系统'
+  } catch (_error) {
+    document.title = '农产品溯源系统'
+  }
+}
 
 async function onSubmit() {
   if (!form.username || !form.password) {
@@ -155,24 +182,119 @@ async function onSubmit() {
     loading.value = false
   }
 }
+
+onMounted(() => {
+  loadPublicSystemSetting()
+})
 </script>
 
 <style scoped>
-/* 还原图中略带淡蓝色底色的输入框样式 */
+:root {
+  color-scheme: light;
+}
+
+.login-shell {
+  background: linear-gradient(135deg, #f5fbf7 0%, #fbfdfb 100%);
+}
+
+.login-brand {
+  background:
+    radial-gradient(circle at 20% 18%, rgba(255, 255, 255, 0.18), transparent 28%),
+    linear-gradient(135deg, #2b8a66 0%, #39a77c 55%, #88d4b4 100%);
+}
+
+.login-brand__orb {
+  position: absolute;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.12);
+  pointer-events: none;
+}
+
+.login-brand__orb--large {
+  top: -120px;
+  left: -40px;
+  width: 360px;
+  height: 360px;
+}
+
+.login-brand__orb--small {
+  right: 52px;
+  bottom: 42px;
+  width: 220px;
+  height: 220px;
+}
+
+.login-brand__icon {
+  width: 156px;
+  height: 156px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 32px;
+  padding: 14px;
+  border-radius: 999px;
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.14),
+    0 18px 36px rgba(28, 85, 54, 0.16);
+  overflow: hidden;
+}
+
+.login-brand__logo-image,
+.login-panel__logo-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 999px;
+}
+
+.login-brand__desc {
+  max-width: 420px;
+  color: rgba(255, 255, 255, 0.76);
+  font-size: 14px;
+  line-height: 1.85;
+}
+
+.login-panel {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(248, 252, 249, 0.98));
+  box-shadow: -12px 0 40px rgba(15, 23, 42, 0.06);
+}
+
+.login-panel__logo {
+  color: #2f946d;
+  background: linear-gradient(135deg, #edf9f2 0%, #dff3e7 100%);
+  border: 3px solid #cdebd9;
+  overflow: hidden;
+  width: 96px !important;
+  height: 96px !important;
+  padding: 8px;
+  border-radius: 999px !important;
+  box-shadow: 0 14px 28px rgba(43, 138, 102, 0.12);
+}
+
+.login-submit {
+  background: linear-gradient(135deg, #2c9a70, #54bb8f) !important;
+  box-shadow: 0 12px 24px rgba(44, 154, 112, 0.18);
+}
+
 :deep(.custom-input .el-input__wrapper) {
   padding-left: 12px;
-  background-color: #f1f5f9; /* 淡蓝灰底色 */
-  box-shadow: none; /* 移除默认边框 */
+  background-color: #f3faf6;
+  box-shadow: none;
   transition: all 0.3s;
 }
+
 :deep(.custom-input .el-input__wrapper:hover) {
-  background-color: #e2e8f0;
+  background-color: #eaf6ef;
 }
+
 :deep(.custom-input .el-input__wrapper.is-focus) {
   background-color: #ffffff;
-  box-shadow: 0 0 0 1px #3b82f6 inset !important; /* 聚焦时的蓝色边框 */
+  box-shadow: 0 0 0 1px #39a77c inset !important;
 }
+
 :deep(.custom-input input:-webkit-autofill) {
-  -webkit-box-shadow: 0 0 0 1000px #f1f5f9 inset !important;
+  -webkit-box-shadow: 0 0 0 1000px #f3faf6 inset !important;
 }
 </style>

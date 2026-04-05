@@ -51,11 +51,11 @@
             <view class="trace-title">{{ stageItem.stage_type }}</view>
             <view class="trace-meta">{{ stageItem.operator_name }}{{ stageItem.operator_company ? ` · ${stageItem.operator_company}` : '' }}</view>
             <view class="trace-meta">{{ stageItem.created_at }}</view>
-            <view v-if="stageItem.images?.length" class="trace-images">
+            <view v-if="(stageItem.image_urls && stageItem.image_urls.length) || (stageItem.images && stageItem.images.length)" class="trace-images">
               <image
-                v-for="imagePath in stageItem.images"
+                v-for="imagePath in (stageItem.image_urls && stageItem.image_urls.length ? stageItem.image_urls : stageItem.images)"
                 :key="imagePath"
-                :src="toAbsoluteUrl(imagePath)"
+                :src="imagePath.startsWith('http') ? imagePath : toAbsoluteUrl(imagePath)"
                 mode="aspectFill"
                 class="trace-image"
               />

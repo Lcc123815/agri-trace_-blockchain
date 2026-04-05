@@ -96,94 +96,132 @@
     </el-dialog>
 
     <!-- 详情对话框 -->
-    <el-dialog v-model="showDetailDialog" title="商品溯源详情" width="900px">
-      <div v-if="detailData">
-        <!-- 商品信息 -->
-        <el-descriptions title="商品信息" :column="2" border>
-          <el-descriptions-item label="商品编号">{{ detailData.product.product_code }}</el-descriptions-item>
-          <el-descriptions-item label="商品名称">{{ detailData.product.product_name }}</el-descriptions-item>
-          <el-descriptions-item label="类别">{{ detailData.product.category || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="当前状态">
-            <el-tag :type="getStatusType(detailData.product.current_status)">
+    <el-dialog v-model="showDetailDialog" title="商品溯源详情" width="980px" class="trace-detail-dialog">
+      <div v-if="detailData" class="trace-detail">
+        <section class="trace-detail__hero">
+          <div class="trace-detail__hero-copy">
+            <span class="trace-detail__eyebrow">商品详情</span>
+            <h2>{{ detailData.product.product_name }}</h2>
+            <p>
+              {{ detailData.product.category || '未分类商品' }} · 编号 {{ detailData.product.product_code }}
+            </p>
+          </div>
+          <div class="trace-detail__hero-side">
+            <el-tag effect="light" round :type="getStatusType(detailData.product.current_status)" class="trace-detail__status-tag">
               {{ getStatusLabel(detailData.product.current_status) }}
             </el-tag>
-          </el-descriptions-item>
-          <el-descriptions-item label="扫码次数">{{ detailData.product.scan_count || 0 }}</el-descriptions-item>
-          <el-descriptions-item label="查看次数">{{ detailData.product.trace_view_count || 0 }}</el-descriptions-item>
-          <el-descriptions-item label="创建人">{{ detailData.creator_name }}</el-descriptions-item>
-          <el-descriptions-item label="创建时间">{{ formatDate(detailData.product.created_at) }}</el-descriptions-item>
-        </el-descriptions>
+            <div class="trace-detail__stats">
+              <div class="trace-detail__stat">
+                <span>扫码次数</span>
+                <strong>{{ detailData.product.scan_count || 0 }}</strong>
+              </div>
+              <div class="trace-detail__stat">
+                <span>查看次数</span>
+                <strong>{{ detailData.product.trace_view_count || 0 }}</strong>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="trace-detail__section">
+          <div class="trace-detail__section-head">
+            <h3>商品信息</h3>
+            <span>基础档案</span>
+          </div>
+          <el-descriptions :column="2" border class="trace-detail__descriptions">
+            <el-descriptions-item label="商品编号">{{ detailData.product.product_code }}</el-descriptions-item>
+            <el-descriptions-item label="商品名称">{{ detailData.product.product_name }}</el-descriptions-item>
+            <el-descriptions-item label="类别">{{ detailData.product.category || '-' }}</el-descriptions-item>
+            <el-descriptions-item label="当前状态">
+              <el-tag :type="getStatusType(detailData.product.current_status)">
+                {{ getStatusLabel(detailData.product.current_status) }}
+              </el-tag>
+            </el-descriptions-item>
+            <el-descriptions-item label="扫码次数">{{ detailData.product.scan_count || 0 }}</el-descriptions-item>
+            <el-descriptions-item label="查看次数">{{ detailData.product.trace_view_count || 0 }}</el-descriptions-item>
+            <el-descriptions-item label="创建人">{{ detailData.creator_name }}</el-descriptions-item>
+            <el-descriptions-item label="创建时间">{{ formatDate(detailData.product.created_at) }}</el-descriptions-item>
+          </el-descriptions>
+        </section>
 
         <!-- 商品模板图片 -->
-        <div v-if="detailData.product.template_images && detailData.product.template_images.length > 0" class="mt-4">
-          <h4 class="text-sm font-bold mb-2 text-gray-700">商品图片</h4>
-          <div class="flex gap-2 flex-wrap">
+        <section v-if="detailData.product.template_images && detailData.product.template_images.length > 0" class="trace-detail__section">
+          <div class="trace-detail__section-head">
+            <h3>商品图片</h3>
+            <span>模板素材</span>
+          </div>
+          <div class="trace-detail__image-grid">
             <el-image
               v-for="(img, idx) in detailData.product.template_images"
               :key="idx"
               :src="getResourceUrl(img)"
               :preview-src-list="getResourceUrls(detailData.product.template_images)"
               fit="cover"
-              class="w-24 h-24 rounded border"
+              class="trace-detail__image"
             />
           </div>
-        </div>
+        </section>
 
         <!-- 溯源链 -->
-        <div class="mt-6">
-          <h3 class="text-lg font-bold mb-4">溯源链</h3>
-          <el-timeline>
+        <section class="trace-detail__section trace-detail__section--timeline">
+          <div class="trace-detail__section-head">
+            <h3>溯源链</h3>
+            <span>{{ detailData.stages.length }} 个环节</span>
+          </div>
+          <el-timeline class="trace-detail__timeline">
             <el-timeline-item
               v-for="stage in detailData.stages"
               :key="stage.id"
               :timestamp="formatDate(stage.created_at)"
               placement="top"
             >
-              <el-card>
-                <div class="flex justify-between items-start mb-3">
-                  <div class="flex-1">
-                    <h4 class="font-bold text-base">{{ getStageTitle(stage.stage_type) }}</h4>
-                    <p class="text-sm text-gray-600 mt-1">
+              <el-card shadow="hover" class="trace-stage-card">
+                <div class="trace-stage-card__head">
+                  <div class="trace-stage-card__title-wrap">
+                    <h4>{{ getStageTitle(stage.stage_type) }}</h4>
+                    <p>
                       操作人：{{ stage.operator_name }}
                       <span v-if="stage.operator_company"> ({{ stage.operator_company }})</span>
                     </p>
-                    <p v-if="stage.operator_phone" class="text-sm text-gray-600">
+                    <p v-if="stage.operator_phone">
                       联系电话：{{ stage.operator_phone }}
                     </p>
                   </div>
-                  <el-tag v-if="stage.is_on_chain" type="success" size="small">已上链</el-tag>
+                  <el-tag v-if="stage.is_on_chain" type="success" size="small" effect="light" round>已上链</el-tag>
                 </div>
                 
                 <!-- 环节数据 -->
-                <div class="mt-2 text-sm bg-gray-50 p-3 rounded">
-                  <div v-for="(value, key) in stage.stage_data" :key="key" class="text-gray-700 mb-1">
-                    <span class="font-medium">{{ getStageFieldLabel(String(key)) }}:</span> {{ formatStageFieldValue(String(key), value) }}
+                <div class="trace-stage-card__data">
+                  <div v-for="(value, key) in stage.stage_data" :key="key" class="trace-stage-card__data-item">
+                    <span>{{ getStageFieldLabel(String(key)) }}</span>
+                    <strong>{{ formatStageFieldValue(String(key), value) }}</strong>
                   </div>
                 </div>
 
                 <!-- 环节图片 -->
-                <div v-if="stage.images && stage.images.length > 0" class="mt-3">
-                  <p class="text-xs text-gray-500 mb-2">现场照片：</p>
-                  <div class="flex gap-2 flex-wrap">
+                <div v-if="stage.images && stage.images.length > 0" class="trace-stage-card__gallery">
+                  <p>现场照片</p>
+                  <div class="trace-stage-card__gallery-grid">
                     <el-image
                       v-for="(img, idx) in stage.images"
                       :key="idx"
                       :src="getResourceUrl(img)"
                       :preview-src-list="getResourceUrls(stage.images)"
                       fit="cover"
-                      class="w-20 h-20 rounded border"
+                      class="trace-stage-card__gallery-image"
                     />
                   </div>
                 </div>
 
                 <!-- 区块哈希 -->
-                <div v-if="stage.block_hash" class="mt-2 text-xs text-gray-400">
-                  区块哈希：{{ stage.block_hash }}
+                <div v-if="stage.block_hash" class="trace-stage-card__hash">
+                  <span>区块哈希</span>
+                  <code>{{ stage.block_hash }}</code>
                 </div>
               </el-card>
             </el-timeline-item>
           </el-timeline>
-        </div>
+        </section>
       </div>
     </el-dialog>
 
@@ -495,3 +533,267 @@ onMounted(() => {
   loadProducts()
 })
 </script>
+
+<style scoped>
+.trace-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.trace-detail__hero {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 24px 26px;
+  border-radius: 24px;
+  background:
+    radial-gradient(circle at top left, rgba(73, 214, 167, 0.11), transparent 30%),
+    linear-gradient(180deg, #fbfefd 0%, #f6faf8 100%);
+  border: 1px solid #e3eee7;
+}
+
+.trace-detail__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #eff8f3;
+  color: #2e8a6f;
+  font-size: 12px;
+}
+
+.trace-detail__hero-copy h2 {
+  margin: 12px 0 8px;
+  font-size: 28px;
+  line-height: 1.2;
+  color: #1d2b24;
+}
+
+.trace-detail__hero-copy p {
+  margin: 0;
+  color: #6d7b71;
+  font-size: 14px;
+}
+
+.trace-detail__hero-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 14px;
+}
+
+.trace-detail__status-tag {
+  margin-top: 2px;
+}
+
+.trace-detail__stats {
+  display: flex;
+  gap: 12px;
+}
+
+.trace-detail__stat {
+  min-width: 120px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.82);
+  border: 1px solid #e7efeb;
+}
+
+.trace-detail__stat span {
+  display: block;
+  color: #758279;
+  font-size: 12px;
+}
+
+.trace-detail__stat strong {
+  display: block;
+  margin-top: 8px;
+  color: #1f2c25;
+  font-size: 28px;
+  line-height: 1;
+}
+
+.trace-detail__section {
+  padding: 22px 24px;
+  border-radius: 24px;
+  background: #ffffff;
+  border: 1px solid #e8eeeb;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.04);
+}
+
+.trace-detail__section--timeline {
+  padding-bottom: 12px;
+}
+
+.trace-detail__section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.trace-detail__section-head h3 {
+  margin: 0;
+  font-size: 20px;
+  color: #1d2b24;
+}
+
+.trace-detail__section-head span {
+  color: #7a877e;
+  font-size: 13px;
+}
+
+.trace-detail__image-grid {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.trace-detail__image {
+  width: 108px;
+  height: 108px;
+  border-radius: 18px;
+  border: 1px solid #e4ebe7;
+}
+
+.trace-stage-card {
+  border-radius: 24px;
+  border: 1px solid #e5ece8;
+  box-shadow: 0 16px 28px rgba(15, 23, 42, 0.05);
+}
+
+.trace-stage-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.trace-stage-card__title-wrap h4 {
+  margin: 0;
+  font-size: 18px;
+  color: #203027;
+}
+
+.trace-stage-card__title-wrap p {
+  margin: 8px 0 0;
+  color: #617066;
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.trace-stage-card__data {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 14px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #f8fbf9 0%, #f5f8f7 100%);
+}
+
+.trace-stage-card__data-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 58px;
+}
+
+.trace-stage-card__data-item span {
+  color: #7b877f;
+  font-size: 12px;
+}
+
+.trace-stage-card__data-item strong {
+  color: #25332b;
+  font-size: 14px;
+  line-height: 1.6;
+  font-weight: 500;
+  word-break: break-word;
+}
+
+.trace-stage-card__gallery {
+  margin-top: 16px;
+}
+
+.trace-stage-card__gallery p {
+  margin: 0 0 10px;
+  color: #7a877f;
+  font-size: 12px;
+}
+
+.trace-stage-card__gallery-grid {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.trace-stage-card__gallery-image {
+  width: 88px;
+  height: 88px;
+  border-radius: 16px;
+  border: 1px solid #e4ebe7;
+}
+
+.trace-stage-card__hash {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px dashed #e4ebe7;
+}
+
+.trace-stage-card__hash span {
+  color: #8a948e;
+  font-size: 12px;
+}
+
+.trace-stage-card__hash code {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #f6f8fa;
+  color: #5a6774;
+  font-size: 12px;
+  line-height: 1.6;
+  word-break: break-all;
+}
+
+:deep(.trace-detail-dialog .el-dialog__body) {
+  padding-top: 12px;
+}
+
+:deep(.trace-detail__descriptions .el-descriptions__label) {
+  width: 108px;
+  color: #64746a;
+  background: #f5f8f6;
+}
+
+:deep(.trace-detail__descriptions .el-descriptions__content) {
+  color: #27352d;
+}
+
+:deep(.trace-detail__timeline .el-timeline-item__timestamp) {
+  color: #8b968f;
+  font-size: 13px;
+}
+
+@media (max-width: 900px) {
+  .trace-detail__hero {
+    flex-direction: column;
+  }
+
+  .trace-detail__hero-side {
+    width: 100%;
+    align-items: flex-start;
+  }
+
+  .trace-detail__stats,
+  .trace-stage-card__data {
+    grid-template-columns: 1fr;
+  }
+}
+</style>

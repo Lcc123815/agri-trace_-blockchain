@@ -8,7 +8,13 @@
         <!-- 品牌 Logo 区域 -->
         <div class="brand-card">
           <div class="brand-mark shadow-sm">
-            <span class="mark-text">{{ systemSetting.system_name?.charAt(0) || '溯' }}</span>
+            <img
+              v-if="systemSetting.system_logo_url"
+              :src="getResourceUrl(systemSetting.system_logo_url)"
+              alt="系统 Logo"
+              class="brand-logo-image"
+            />
+            <span v-else class="mark-text">{{ systemSetting.system_name?.charAt(0) || '溯' }}</span>
           </div>
           <div class="brand-text">
             <strong>{{ systemSetting.system_name || '溯源管理系统' }}</strong>
@@ -208,11 +214,19 @@ const userInfo = ref<any>(null)
 const systemSetting = ref({
   system_name: '农产品溯源系统',
   system_subtitle: '管理员后台',
+  system_logo_url: '',
   company_name: '',
   contact_phone: '',
 })
 
-const isPublicPage = computed(() => ['/login', '/mobile-access'].includes(route.path))
+function normalizePath(path: string) {
+  return path.startsWith('/admin/') ? path.slice('/admin'.length) : path
+}
+
+const isPublicPage = computed(() => {
+  const current = normalizePath(route.path)
+  return ['/login', '/mobile-access'].includes(current)
+})
 const currentRoute = computed(() => route.path)
 const currentPageTitle = computed(() => {
   return {
@@ -274,6 +288,7 @@ async function loadSystemSetting() {
     systemSetting.value = {
       system_name: res.data.system_name || '农产品溯源系统',
       system_subtitle: res.data.system_subtitle || '管理员后台',
+      system_logo_url: res.data.system_logo_url || '',
       company_name: res.data.company_name || '',
       contact_phone: res.data.contact_phone || '',
     }
@@ -296,13 +311,14 @@ function logout() {
 }
 
 watch(() => route.path, (newPath) => {
-  if (newPath !== '/login' && !userInfo.value) {
-    if (newPath === '/mobile-access') {
+  const normalized = normalizePath(newPath)
+  if (normalized !== '/login' && !userInfo.value) {
+    if (normalized === '/mobile-access') {
       return
     }
     loadUserInfo()
   }
-  if (!['/login', '/mobile-access'].includes(newPath)) {
+  if (!['/login', '/mobile-access'].includes(normalized)) {
     loadSystemSetting()
   }
 })
@@ -421,10 +437,19 @@ body {
   height: 36px;
   border-radius: 10px;
   background: linear-gradient(135deg, #1a3654 0%, #0f2033 100%);
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
   box-shadow: 0 10px 24px rgba(15, 32, 51, 0.24);
+}
+
+.brand-logo-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
 }
 
 .mark-text {

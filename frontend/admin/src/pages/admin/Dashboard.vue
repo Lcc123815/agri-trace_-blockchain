@@ -1,164 +1,273 @@
 <template>
   <div class="dashboard-page">
-    
-    <!-- 顶部迎宾卡片 -->
-    <div class="hero-card shadow-panel">
-      <!-- 装饰性光晕背景 -->
-      <div class="hero-glow"></div>
-      
-      <div class="hero-content">
-        <div class="hero-eyebrow">
-          <el-icon><Clock /></el-icon>
-          <span>{{ greeting }}，管理员</span>
+    <section class="overview-shell panel-surface">
+      <div class="overview-copy">
+        <div class="overview-badge">
+          <el-icon><Grid /></el-icon>
+          <span>{{ greeting }}，欢迎进入后台总览</span>
         </div>
-        <h1>后台管理总览</h1>
-        <p class="hero-text">
-          欢迎回来。常用入口和待处理事项已为您整理在此，建议优先处理待审核项。
+        <h1>农产品溯源系统后台驾驶舱</h1>
+        <p>
+          这里优先展示商品建档、流转状态、扫码热度和待处理环节。先看商品链路，再进具体业务页处理会更顺手。
         </p>
+        <div class="overview-tags">
+          <span>商品建档</span>
+          <span>流转状态</span>
+          <span>扫码热度</span>
+        </div>
       </div>
-      
-    </div>
-
-    <!-- 核心数据统计网格 -->
-    <div class="stat-grid">
-      <!-- 用户总数 -->
-      <div class="stat-card shadow-sm hover-lift" @click="go('/admin/users/list')">
-        <div class="stat-icon bg-emerald-50 text-emerald-500">
-          <el-icon><User /></el-icon>
+      <div class="overview-side">
+        <div class="side-mini-card">
+          <span>商品总量</span>
+          <strong>{{ formatNumber(totalProductCount) }}</strong>
+          <small>当前系统内已建档商品</small>
         </div>
-        <div class="stat-info">
-          <span class="stat-label">用户总数</span>
-          <strong>{{ users.length }}</strong>
+        <div class="side-mini-card active">
+          <span>完成率</span>
+          <strong>{{ completedRate }}%</strong>
+          <small>按商品已完成流转估算</small>
         </div>
-        <div class="stat-action">进入管理 <el-icon><ArrowRight /></el-icon></div>
       </div>
+    </section>
 
-      <!-- 资料待审核 (高亮) -->
-      <div class="stat-card shadow-sm hover-lift accent-orange" @click="go('/admin/users/profile-requests')">
-        <div class="stat-icon bg-orange-50 text-orange-500">
-          <el-icon><EditPen /></el-icon>
-        </div>
-        <div class="stat-info">
-          <span class="stat-label">资料待审核</span>
-          <strong>{{ pendingProfileCount }}</strong>
-        </div>
-        <div class="stat-action">立即处理 <el-icon><ArrowRight /></el-icon></div>
-      </div>
-
-      <!-- 入驻待审核 (高亮) -->
-      <div class="stat-card shadow-sm hover-lift accent-orange" @click="go('/admin/users/onboarding')">
-        <div class="stat-icon bg-orange-50 text-orange-500">
-          <el-icon><Stamp /></el-icon>
-        </div>
-        <div class="stat-info">
-          <span class="stat-label">入驻待审核</span>
-          <strong>{{ pendingApplicationCount }}</strong>
-        </div>
-        <div class="stat-action">立即处理 <el-icon><ArrowRight /></el-icon></div>
-      </div>
-
-      <!-- 有效邀请 -->
-      <div class="stat-card shadow-sm hover-lift" @click="go('/admin/users/invites')">
-        <div class="stat-icon bg-blue-50 text-blue-500">
-          <el-icon><Link /></el-icon>
-        </div>
-        <div class="stat-info">
-          <span class="stat-label">有效邀请</span>
-          <strong>{{ activeInviteCount }}</strong>
-        </div>
-        <div class="stat-action">查看链接 <el-icon><ArrowRight /></el-icon></div>
-      </div>
-    </div>
-
-    <!-- 底部双列面板 -->
-    <div class="panel-grid">
-      
-      <!-- 左侧：快捷入口 -->
-      <section class="panel-card shadow-panel">
-        <div class="panel-head">
-          <div class="head-title">
-            <div class="title-icon bg-green-50 text-green-600"><el-icon><Menu /></el-icon></div>
-            <div>
-              <h2>快捷入口</h2>
-              <p>高频管理流程直达</p>
-            </div>
-          </div>
-        </div>
-        <div class="quick-grid">
-          <div class="quick-card hover-lift" @click="go('/admin/users/list')">
-            <el-icon class="qc-icon"><Avatar /></el-icon>
-            <div class="qc-content">
-              <strong>用户管理</strong>
-              <span>查看账号和状态</span>
-            </div>
-          </div>
-          <div class="quick-card hover-lift" @click="go('/admin/users/profile-requests')">
-            <el-icon class="qc-icon"><Document /></el-icon>
-            <div class="qc-content">
-              <strong>资料审核</strong>
-              <span>处理资料修改申请</span>
-            </div>
-          </div>
-          <div class="quick-card hover-lift" @click="go('/admin/users/invites')">
-            <el-icon class="qc-icon"><Share /></el-icon>
-            <div class="qc-content">
-              <strong>邀请入驻</strong>
-              <span>生成和复制入驻链接</span>
-            </div>
-          </div>
-          <div class="quick-card hover-lift" @click="go('/admin/users/onboarding')">
-            <el-icon class="qc-icon"><List /></el-icon>
-            <div class="qc-content">
-              <strong>入驻审核</strong>
-              <span>审核外部入驻申请</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 右侧：待处理事项 -->
-      <section class="panel-card shadow-panel">
-        <div class="panel-head">
-          <div class="head-title">
-            <div class="title-icon bg-orange-50 text-orange-500"><el-icon><Bell /></el-icon></div>
-            <div>
-              <h2>最近待处理</h2>
-              <p>需要您关注的待办事项</p>
-            </div>
-          </div>
-          <el-tag v-if="pendingItems.length" type="warning" effect="light" round>
-            {{ pendingItems.length }} 项待办
-          </el-tag>
-        </div>
-
-        <div v-if="pendingItems.length" class="pending-list">
+    <section class="top-grid">
+      <div class="metric-area">
+        <div class="metric-row">
           <div
-            v-for="item in pendingItems"
-            :key="item.key"
-            class="pending-item hover-lift"
-            @click="go(item.path)"
+            v-for="card in summaryCards"
+            :key="card.key"
+            class="metric-card panel-surface hover-lift"
+            :class="card.tone"
+            @click="go(card.path)"
           >
-            <div class="pending-icon">
-              <el-icon><WarningFilled /></el-icon>
+            <div class="metric-head">
+              <span class="metric-title">{{ card.title }}</span>
+              <div class="metric-icon">
+                <el-icon><component :is="card.icon" /></el-icon>
+              </div>
             </div>
-            <div class="pending-content">
-              <strong>{{ item.title }}</strong>
-              <p>{{ item.desc }}</p>
+            <div class="metric-value-row">
+              <strong>{{ formatNumber(card.value) }}</strong>
+              <span class="metric-unit">{{ card.unit }}</span>
             </div>
-            <div class="pending-arrow">
+            <div class="metric-foot">
+              <span>{{ card.caption }}</span>
               <el-icon><ArrowRight /></el-icon>
             </div>
           </div>
         </div>
-        
-        <div v-else class="empty-panel">
-          <el-icon class="empty-icon"><CircleCheckFilled /></el-icon>
-          <h3>太棒了！</h3>
-          <p>当前没有任何需要待审核的内容。</p>
+
+        <div class="feature-panel panel-surface">
+          <div class="section-head">
+            <div>
+              <h2>高频工作台</h2>
+              <p>优先放商品建档、流转和审核入口，首页就能直接切过去。</p>
+            </div>
+          </div>
+          <div class="feature-grid">
+            <button
+              v-for="item in quickEntries"
+              :key="item.key"
+              type="button"
+              class="feature-item hover-lift"
+              @click="go(item.path)"
+            >
+              <div
+                class="feature-art"
+                :class="item.artClass"
+                :style="item.image ? {
+                  '--feature-image-position': item.imagePosition,
+                } : undefined"
+              >
+                <img
+                  v-if="item.image"
+                  :src="item.image"
+                  :alt="item.title"
+                  class="feature-art__image"
+                />
+                <div v-if="item.image" class="feature-art__overlay"></div>
+                <div class="feature-art__badge">{{ item.artBadge }}</div>
+                <div v-if="!item.image" class="feature-art__panel">
+                  <el-icon><component :is="item.artIcon" /></el-icon>
+                </div>
+                <strong>{{ item.artTitle }}</strong>
+                <small>{{ item.artHint }}</small>
+              </div>
+              <strong>{{ item.title }}</strong>
+              <small>{{ item.desc }}</small>
+            </button>
+          </div>
         </div>
-      </section>
-      
-    </div>
+      </div>
+
+      <aside class="donut-panel panel-surface">
+        <div class="section-head compact">
+          <div>
+            <h2>数据统计</h2>
+            <p>按商品流转状态汇总当前平台运行情况。</p>
+          </div>
+        </div>
+        <div class="donut-wrap">
+          <div class="donut-chart" :style="donutStyle">
+            <div class="donut-center">
+              <span>商品总数</span>
+              <strong>{{ formatNumber(totalFocusCount) }}</strong>
+            </div>
+          </div>
+          <div class="legend-list">
+            <div v-for="item in donutItems" :key="item.key" class="legend-item">
+              <div class="legend-main">
+                <span class="legend-dot" :style="{ background: item.color }"></span>
+                <span class="legend-label">{{ item.label }}</span>
+              </div>
+              <strong>{{ formatNumber(item.value) }}</strong>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <section class="bottom-grid">
+      <div class="chart-panel panel-surface">
+        <div class="section-head">
+          <div>
+            <h2>商品热度</h2>
+            <p>{{ activeChartMeta.description }}</p>
+          </div>
+          <div class="chart-tabs">
+            <button
+              v-for="tab in chartTabs"
+              :key="tab.key"
+              type="button"
+              class="chart-tab-btn"
+              :class="{ active: activeChartTab === tab.key }"
+              @click="activeChartTab = tab.key"
+            >
+              {{ tab.label }}
+            </button>
+          </div>
+        </div>
+
+        <div class="chart-legend">
+          <span><i class="legend-dot green"></i>{{ activeChartMeta.primaryLabel }}</span>
+          <span><i class="legend-dot amber"></i>{{ activeChartMeta.secondaryLabel }}</span>
+        </div>
+
+        <div class="line-chart" @mouseleave="hoveredPointKey = ''">
+          <svg
+            class="line-chart__svg"
+            :viewBox="`0 0 ${chartLayout.width} ${chartLayout.height}`"
+            preserveAspectRatio="none"
+          >
+            <line
+              v-for="axis in chartAxes"
+              :key="axis.key"
+              :x1="chartLayout.paddingX"
+              :x2="chartLayout.width - chartLayout.paddingX"
+              :y1="axis.y"
+              :y2="axis.y"
+              class="chart-grid-line"
+            />
+            <polyline :points="chartPrimaryLine" class="chart-line chart-line--green" />
+            <polyline :points="chartSecondaryLine" class="chart-line chart-line--amber" />
+            <rect
+              v-for="point in chartPoints"
+              :key="`${point.key}-hover`"
+              :x="point.hitX"
+              :y="chartLayout.top"
+              :width="point.hitWidth"
+              :height="chartLayout.height - chartLayout.top - chartLayout.bottom"
+              class="chart-hover-zone"
+              @mouseenter="hoveredPointKey = point.key"
+            />
+            <g v-for="point in chartPoints" :key="point.key" class="chart-point-group">
+              <circle
+                :cx="point.x"
+                :cy="point.primaryY"
+                r="5.5"
+                class="chart-point chart-point--green"
+                @mouseenter="hoveredPointKey = point.key"
+              />
+              <circle
+                :cx="point.x"
+                :cy="point.secondaryY"
+                r="5.5"
+                class="chart-point chart-point--amber"
+                @mouseenter="hoveredPointKey = point.key"
+              />
+            </g>
+          </svg>
+
+          <div
+            class="line-chart__labels"
+            :style="{ gridTemplateColumns: `repeat(${Math.max(trendData.length, 1)}, minmax(0, 1fr))` }"
+          >
+            <span v-for="item in trendData" :key="item.key" class="line-chart__label">
+              {{ item.label }}
+            </span>
+          </div>
+
+          <div
+            v-if="hoveredChartPoint"
+            class="chart-tooltip"
+            :style="{
+              left: `${hoveredChartPoint.left}%`,
+              top: `${hoveredChartPoint.top}%`,
+            }"
+          >
+            <strong>{{ hoveredChartPoint.fullLabel }}</strong>
+            <span>{{ activeChartMeta.primaryLabel }}：{{ formatNumber(hoveredChartPoint.primaryValue) }}</span>
+            <span>{{ activeChartMeta.secondaryLabel }}：{{ formatNumber(hoveredChartPoint.secondaryValue) }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="progress-panel panel-surface">
+        <div class="section-head">
+          <div>
+            <h2>流转进度</h2>
+            <p>看各环节积压和完成情况，方便判断该催哪一段链路。</p>
+          </div>
+          <div class="progress-tag">稳态运行</div>
+        </div>
+
+        <div class="progress-list">
+          <div v-for="item in progressItems" :key="item.key" class="progress-item">
+            <div class="progress-copy">
+              <span>{{ item.label }}</span>
+              <strong>{{ item.valueText }}</strong>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" :style="{ width: `${item.percent}%`, background: item.color }"></div>
+            </div>
+          </div>
+        </div>
+
+        <div v-if="pendingItems.length" class="pending-box">
+          <div class="pending-head">
+            <h3>当前重点关注</h3>
+            <span>{{ pendingItems.length }} 项</span>
+          </div>
+          <button
+            v-for="item in pendingItems"
+            :key="item.key"
+            type="button"
+            class="pending-line"
+            @click="go(item.path)"
+          >
+            <div class="pending-line-copy">
+              <strong>{{ item.title }}</strong>
+              <small>{{ item.desc }}</small>
+            </div>
+            <el-icon><ArrowRight /></el-icon>
+          </button>
+        </div>
+        <div v-else class="empty-box">
+          <el-icon><CircleCheckFilled /></el-icon>
+          <span>当前没有待审核事项</span>
+        </div>
+      </div>
+    </section>
   </div>
 </template>
 
@@ -167,22 +276,31 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import http from '@/api/http'
-
-// 按需引入 Element Plus 图标
-import { 
-  Clock, Goods, DocumentChecked, User, EditPen, 
-  Stamp, Link, ArrowRight, Menu, Avatar, 
-  Document, Share, List, Bell, WarningFilled, 
-  CircleCheckFilled 
+import dashboardImage1 from '@/assets/dashboard/1.png'
+import dashboardImage2 from '@/assets/dashboard/2.png'
+import dashboardImage3 from '@/assets/dashboard/3.png'
+import dashboardImage4 from '@/assets/dashboard/4.png'
+import {
+  ArrowRight,
+  CircleCheckFilled,
+  Box,
+  EditPen,
+  Grid,
+  Link,
+  Monitor,
+  Van,
+  User,
 } from '@element-plus/icons-vue'
 
 const router = useRouter()
+const products = ref<any[]>([])
 const users = ref<any[]>([])
 const profileRequests = ref<any[]>([])
 const invites = ref<any[]>([])
 const applications = ref<any[]>([])
+const activeChartTab = ref<'scan' | 'view' | 'create'>('scan')
+const hoveredPointKey = ref('')
 
-// 动态问候语
 const greeting = computed(() => {
   const hour = new Date().getHours()
   if (hour < 6) return '夜深了'
@@ -196,39 +314,406 @@ const greeting = computed(() => {
 const pendingProfileCount = computed(() => profileRequests.value.filter((item) => item.status === 'pending').length)
 const pendingApplicationCount = computed(() => applications.value.filter((item) => item.status === 'pending').length)
 const activeInviteCount = computed(() => invites.value.filter((item) => item.status === 'active').length)
+const totalPendingCount = computed(() => pendingProfileCount.value + pendingApplicationCount.value)
+
+const statusCount = computed(() => {
+  const initial = {
+    created: 0,
+    farmer_filled: 0,
+    farmer_done: 0,
+    logistics_filled: 0,
+    logistics_done: 0,
+    factory_filled: 0,
+    factory_done: 0,
+    store_done: 0,
+    completed: 0,
+  }
+  products.value.forEach((item) => {
+    const key = item.current_status as keyof typeof initial
+    if (key in initial) {
+      initial[key] += 1
+    }
+  })
+  return initial
+})
+
+const totalProductCount = computed(() => products.value.length)
+const pendingAssignmentCount = computed(() => statusCount.value.created)
+const circulatingProductCount = computed(() =>
+  products.value.filter((item) => item.current_status !== 'created' && item.current_status !== 'completed').length
+)
+const completedProductCount = computed(() => statusCount.value.completed)
+const totalScanCount = computed(() => products.value.reduce((sum, item) => sum + (item.scan_count || 0), 0))
+const totalViewCount = computed(() => products.value.reduce((sum, item) => sum + (item.trace_view_count || 0), 0))
+const totalFocusCount = computed(() => totalProductCount.value)
+const completedRate = computed(() => {
+  if (!totalProductCount.value) return 0
+  return Math.round((completedProductCount.value / totalProductCount.value) * 100)
+})
 
 const pendingItems = computed(() => {
   const items = []
+  if (pendingAssignmentCount.value) {
+    items.push({
+      key: 'created',
+      title: `${pendingAssignmentCount.value} 个商品待下发`,
+      desc: '商品已建档，还没有进入农户填写或后续流转。',
+      path: '/admin/products',
+    })
+  }
+  if (statusCount.value.farmer_filled + statusCount.value.logistics_filled + statusCount.value.factory_filled) {
+    items.push({
+      key: 'handoff',
+      title: `${statusCount.value.farmer_filled + statusCount.value.logistics_filled + statusCount.value.factory_filled} 个商品待扫码接力`,
+      desc: '有商品已经提交，正在等待下一环节扫码接单。',
+      path: '/admin/products',
+    })
+  }
   if (pendingProfileCount.value) {
     items.push({
       key: 'profile',
-      title: `${pendingProfileCount.value} 条资料修改申请`,
-      desc: '用户提交了姓名、单位、电话或头像修改申请。',
+      title: `${pendingProfileCount.value} 条资料审核`,
+      desc: '用户资料修改申请还未处理，建议放在商品任务之后尽快清掉。',
       path: '/admin/users/profile-requests',
-    })
-  }
-  if (pendingApplicationCount.value) {
-    items.push({
-      key: 'onboarding',
-      title: `${pendingApplicationCount.value} 条入驻申请`,
-      desc: '新用户等待管理员审核后创建账号。',
-      path: '/admin/users/onboarding',
     })
   }
   return items
 })
+
+const summaryCards = computed(() => [
+  {
+    key: 'products',
+    title: '商品总数',
+    value: totalProductCount.value,
+    unit: '件',
+    caption: '进入商品管理',
+    path: '/admin/products',
+    icon: Box,
+    tone: 'emerald',
+  },
+  {
+    key: 'circulating',
+    title: '流转中商品',
+    value: circulatingProductCount.value,
+    unit: '件',
+    caption: '查看当前链路进度',
+    path: '/admin/products',
+    icon: Van,
+    tone: 'amber',
+  },
+  {
+    key: 'completed',
+    title: '已完成商品',
+    value: completedProductCount.value,
+    unit: '件',
+    caption: '查看完成链路',
+    path: '/admin/blockchain',
+    icon: Monitor,
+    tone: 'teal',
+  },
+  {
+    key: 'views',
+    title: '扫码查看',
+    value: totalViewCount.value,
+    unit: '次',
+    caption: '查看商品热度',
+    path: '/admin/products',
+    icon: Link,
+    tone: 'teal',
+  },
+])
+
+const quickEntries = [
+  {
+    key: 'products',
+    title: '商品管理',
+    desc: '建档、看状态、管二维码',
+    path: '/admin/products',
+    artClass: 'leafy',
+    artIcon: Box,
+    artBadge: '商品档案',
+    artTitle: '建档与二维码',
+    artHint: '录入、打印、分发',
+    image: dashboardImage1,
+    imagePosition: 'center 58%',
+  },
+  {
+    key: 'blockchain',
+    title: '区块链看板',
+    desc: '查看商品链路和上链状态',
+    path: '/admin/blockchain',
+    artClass: 'corn',
+    artIcon: Link,
+    artBadge: '链路跟踪',
+    artTitle: '上链与流转',
+    artHint: '看节点、看哈希',
+    image: dashboardImage2,
+    imagePosition: 'center 52%',
+  },
+  {
+    key: 'profile',
+    title: '资料审核',
+    desc: '处理资料修改申请',
+    path: '/admin/users/profile-requests',
+    artClass: 'tomato',
+    artIcon: EditPen,
+    artBadge: '资料变更',
+    artTitle: '审核与回执',
+    artHint: '处理修改申请',
+    image: dashboardImage3,
+    imagePosition: 'center 48%',
+  },
+  {
+    key: 'onboarding',
+    title: '入驻审核',
+    desc: '审批外部入驻请求',
+    path: '/admin/users/onboarding',
+    artClass: 'pepper',
+    artIcon: User,
+    artBadge: '入驻申请',
+    artTitle: '准入与开户',
+    artHint: '外部角色审批',
+    image: dashboardImage4,
+    imagePosition: 'center 50%',
+  },
+]
+
+const chartTabs = [
+  { key: 'scan', label: '扫码热度' },
+  { key: 'view', label: '查看热度' },
+  { key: 'create', label: '建档节奏' },
+] as const
+
+const donutItems = computed(() => {
+  return [
+    { key: 'created', label: '待下发', value: pendingAssignmentCount.value, weight: Math.max(pendingAssignmentCount.value, 1), color: '#6ec3ff' },
+    { key: 'circulating', label: '流转中', value: circulatingProductCount.value, weight: Math.max(circulatingProductCount.value, 1), color: '#82e6d1' },
+    { key: 'store', label: '待消费者查看', value: statusCount.value.store_done, weight: Math.max(statusCount.value.store_done, 1), color: '#f4c56a' },
+    { key: 'completed', label: '已完成', value: completedProductCount.value, weight: Math.max(completedProductCount.value, 1), color: '#34c98d' },
+  ]
+})
+
+const donutStyle = computed(() => {
+  const total = donutItems.value.reduce((sum, item) => sum + item.weight, 0)
+  let offset = 0
+  const parts = donutItems.value.map((item) => {
+    const start = (offset / total) * 360
+    offset += item.weight
+    const end = (offset / total) * 360
+    return `${item.color} ${start}deg ${end}deg`
+  })
+  return {
+    background: `conic-gradient(${parts.join(', ')})`,
+  }
+})
+
+const trendData = computed(() => {
+  /*
+   * 2026-03-19
+   * 首页图表这里不再用“看起来像趋势”的假柱高。
+   * 扫码/查看页签改成真实商品排行，建档节奏改成最近 7 天真实建档与更新数。
+   * 这样首页不会误导人，后面如果后端补了按天访问日志接口，再把 scan/view 切回时间趋势即可。
+   */
+  const productsSnapshot = [...products.value]
+
+  if (activeChartTab.value === 'scan') {
+    return productsSnapshot
+      .sort((a, b) => (b.scan_count || 0) - (a.scan_count || 0) || (b.trace_view_count || 0) - (a.trace_view_count || 0))
+      .slice(0, 7)
+      .reverse()
+      .map((item, index) => ({
+        key: `scan-${item.id || item.product_code || index}`,
+        label: shortLabel(item.product_name || item.product_code || `商品${index + 1}`),
+        fullLabel: item.product_name || item.product_code || `商品${index + 1}`,
+        primaryValue: item.scan_count || 0,
+        secondaryValue: item.trace_view_count || 0,
+      }))
+  }
+
+  if (activeChartTab.value === 'view') {
+    return productsSnapshot
+      .sort((a, b) => (b.trace_view_count || 0) - (a.trace_view_count || 0) || (b.scan_count || 0) - (a.scan_count || 0))
+      .slice(0, 7)
+      .reverse()
+      .map((item, index) => ({
+        key: `view-${item.id || item.product_code || index}`,
+        label: shortLabel(item.product_name || item.product_code || `商品${index + 1}`),
+        fullLabel: item.product_name || item.product_code || `商品${index + 1}`,
+        primaryValue: item.trace_view_count || 0,
+        secondaryValue: item.scan_count || 0,
+      }))
+  }
+
+  const days = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date()
+    date.setHours(0, 0, 0, 0)
+    date.setDate(date.getDate() - (6 - index))
+    return date
+  })
+
+  return days.map((date, index) => {
+    const dayKey = formatDayKey(date)
+    const createdCount = productsSnapshot.filter((item) => formatDayKey(item.created_at) === dayKey).length
+    const updatedCount = productsSnapshot.filter((item) => formatDayKey(item.updated_at) === dayKey).length
+    return {
+      key: `create-${dayKey}-${index}`,
+      label: `${String(date.getMonth() + 1).padStart(2, '0')}/${String(date.getDate()).padStart(2, '0')}`,
+      fullLabel: `${date.getMonth() + 1}月${date.getDate()}日`,
+      primaryValue: createdCount,
+      secondaryValue: updatedCount,
+    }
+  })
+})
+
+const activeChartMeta = computed(() => {
+  if (activeChartTab.value === 'view') {
+    return {
+      primaryLabel: '查看次数',
+      secondaryLabel: '扫码次数',
+      description: '按商品真实查看次数排序，顺手对比对应扫码次数。',
+    }
+  }
+
+  if (activeChartTab.value === 'create') {
+    return {
+      primaryLabel: '建档数量',
+      secondaryLabel: '更新数量',
+      description: '按最近 7 天真实建档和更新数看当前建档节奏。',
+    }
+  }
+
+  return {
+    primaryLabel: '扫码次数',
+    secondaryLabel: '查看次数',
+    description: '按商品真实扫码次数排序，顺手对比对应查看次数。',
+  }
+})
+
+const chartLayout = {
+  width: 760,
+  height: 300,
+  paddingX: 18,
+  top: 18,
+  bottom: 40,
+}
+
+const chartMaxValue = computed(() => {
+  const maxValue = Math.max(...trendData.value.flatMap((item) => [item.primaryValue, item.secondaryValue]), 0)
+  return Math.max(maxValue, 1)
+})
+
+const chartPoints = computed(() => {
+  if (!trendData.value.length) return []
+
+  const usableWidth = chartLayout.width - chartLayout.paddingX * 2
+  const usableHeight = chartLayout.height - chartLayout.top - chartLayout.bottom
+  const stepX = trendData.value.length > 1 ? usableWidth / (trendData.value.length - 1) : 0
+
+  return trendData.value.map((item, index) => {
+    const x = chartLayout.paddingX + stepX * index
+    const primaryY = chartLayout.top + usableHeight - (item.primaryValue / chartMaxValue.value) * usableHeight
+    const secondaryY = chartLayout.top + usableHeight - (item.secondaryValue / chartMaxValue.value) * usableHeight
+    const bandWidth = trendData.value.length > 1 ? usableWidth / trendData.value.length : usableWidth
+
+    return {
+      ...item,
+      x,
+      primaryY,
+      secondaryY,
+      hitX: Math.max(chartLayout.paddingX, x - bandWidth / 2),
+      hitWidth: Math.max(26, Math.min(bandWidth, chartLayout.width - chartLayout.paddingX * 2)),
+      left: (x / chartLayout.width) * 100,
+      top: (Math.min(primaryY, secondaryY) / chartLayout.height) * 100,
+    }
+  })
+})
+
+const chartPrimaryLine = computed(() => chartPoints.value.map((item) => `${item.x},${item.primaryY}`).join(' '))
+const chartSecondaryLine = computed(() => chartPoints.value.map((item) => `${item.x},${item.secondaryY}`).join(' '))
+
+const chartAxes = computed(() => {
+  const usableHeight = chartLayout.height - chartLayout.top - chartLayout.bottom
+  return [0, 0.5, 1].map((ratio, index) => ({
+    key: `axis-${index}`,
+    y: chartLayout.top + usableHeight * ratio,
+  }))
+})
+
+const hoveredChartPoint = computed(() => {
+  if (!hoveredPointKey.value) return null
+  return chartPoints.value.find((item) => item.key === hoveredPointKey.value) || null
+})
+
+const progressItems = computed(() => {
+  const totalProducts = Math.max(totalProductCount.value, 1)
+  return [
+    {
+      key: 'created',
+      label: '待农户处理',
+      percent: Math.max(10, Math.round((pendingAssignmentCount.value / totalProducts) * 100)),
+      valueText: `${pendingAssignmentCount.value} 件`,
+      color: 'linear-gradient(90deg, #28c98b 0%, #43d6a1 100%)',
+    },
+    {
+      key: 'farmer',
+      label: '待运输接单',
+      percent: Math.max(10, Math.round((statusCount.value.farmer_filled / totalProducts) * 100)),
+      valueText: `${statusCount.value.farmer_filled} 件`,
+      color: 'linear-gradient(90deg, #1fc98b 0%, #22b6e8 100%)',
+    },
+    {
+      key: 'logistics',
+      label: '待工厂接单',
+      percent: Math.max(10, Math.round((statusCount.value.logistics_filled / totalProducts) * 100)),
+      valueText: `${statusCount.value.logistics_filled} 件`,
+      color: 'linear-gradient(90deg, #f0b64b 0%, #fdcf72 100%)',
+    },
+    {
+      key: 'factory',
+      label: '待商店接单',
+      percent: Math.max(10, Math.round((statusCount.value.factory_filled / totalProducts) * 100)),
+      valueText: `${statusCount.value.factory_filled} 件`,
+      color: 'linear-gradient(90deg, #62c7ff 0%, #7de1d6 100%)',
+    },
+    {
+      key: 'done',
+      label: '已完成链路',
+      percent: Math.max(10, completedRate.value),
+      valueText: `${completedProductCount.value} 件`,
+      color: 'linear-gradient(90deg, #22c55e 0%, #86efac 100%)',
+    },
+  ]
+})
+
+function formatNumber(value: number) {
+  return new Intl.NumberFormat('zh-CN').format(value)
+}
+
+function shortLabel(value: string) {
+  if (!value) return '-'
+  return value.length > 6 ? `${value.slice(0, 6)}…` : value
+}
+
+function formatDayKey(value: string | Date | undefined | null) {
+  if (!value) return ''
+  const date = value instanceof Date ? value : new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
 
 function go(path: string) {
   router.push(path)
 }
 
 async function loadAll() {
-  const [usersRes, profileRes, invitesRes, applicationsRes] = await Promise.all([
+  const [productsRes, usersRes, profileRes, invitesRes, applicationsRes] = await Promise.all([
+    http.get('/admin/products/list'),
     http.get('/admin/users/'),
     http.get('/admin/profile-change-requests'),
     http.get('/admin/onboarding-invites'),
     http.get('/admin/onboarding-applications'),
   ])
+  products.value = productsRes.data
   users.value = usersRes.data
   profileRequests.value = profileRes.data
   invites.value = invitesRes.data
@@ -245,380 +730,797 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-/* ========== 全局与布局 ========== */
 .dashboard-page {
   display: flex;
   flex-direction: column;
-  gap: 24px;
-  padding: 8px 4px 24px;
-  font-family: var(--el-font-family);
+  gap: 22px;
+  padding: 4px 0 28px;
+  color: #1f2937;
 }
 
-/* 阴影与悬浮动效工具类 */
-.shadow-panel {
-  box-shadow: 0 4px 24px 0 rgba(0, 0, 0, 0.02), 0 1px 3px 0 rgba(0, 0, 0, 0.01);
+.panel-surface {
+  position: relative;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  border-radius: 24px;
+  background:
+    radial-gradient(circle at top left, rgba(73, 214, 167, 0.09), transparent 32%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(249, 251, 251, 0.98));
+  box-shadow: 0 14px 40px rgba(15, 23, 42, 0.05);
 }
-.shadow-sm {
-  box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.02);
-}
+
 .hover-lift {
-  transition: all 0.25s cubic-bezier(0.02, 0.01, 0.47, 1);
+  transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
   cursor: pointer;
 }
+
 .hover-lift:hover {
   transform: translateY(-4px);
-  box-shadow: 0 12px 24px 0 rgba(0, 0, 0, 0.05);
+  box-shadow: 0 18px 34px rgba(15, 23, 42, 0.08);
 }
 
-/* ========== 1. 顶部迎宾卡片 ========== */
-.hero-card {
-  position: relative;
+.overview-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(260px, 0.75fr);
+  gap: 18px;
+  padding: 28px 30px;
+}
+
+.overview-copy h1 {
+  margin: 12px 0 10px;
+  font-size: 31px;
+  line-height: 1.2;
+  font-weight: 700;
+  color: #172033;
+}
+
+.overview-copy p {
+  max-width: 760px;
+  margin: 0;
+  color: #627083;
+  font-size: 14px;
+  line-height: 1.75;
+}
+
+.overview-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.84);
+  border: 1px solid rgba(208, 237, 225, 0.95);
+  color: #2d7a63;
+  font-size: 13px;
+}
+
+.overview-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.overview-tags span {
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: #f7fbf9;
+  border: 1px solid #ebf2ef;
+  font-size: 12px;
+  color: #546273;
+}
+
+.overview-side {
+  display: grid;
+  gap: 14px;
+}
+
+.side-mini-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 112px;
+  padding: 20px 22px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.82);
+  border: 1px solid #edf2f7;
+}
+
+.side-mini-card.active {
+  background: linear-gradient(135deg, #27c58b 0%, #59d7aa 100%);
+  color: #ffffff;
+}
+
+.side-mini-card span,
+.side-mini-card small {
+  font-size: 13px;
+}
+
+.side-mini-card strong {
+  margin: 8px 0 6px;
+  font-size: 34px;
+  line-height: 1;
+}
+
+.side-mini-card small {
+  color: inherit;
+  opacity: 0.74;
+}
+
+.top-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(340px, 0.95fr);
+  gap: 22px;
+}
+
+.metric-area {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.metric-card,
+.feature-panel,
+.donut-panel,
+.chart-panel,
+.progress-panel {
+  padding: 22px;
+}
+
+.metric-card {
+  flex: 1 1 0;
+  min-height: 154px;
+}
+
+.metric-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.metric-card.emerald { border-color: rgba(99, 221, 169, 0.42); }
+.metric-card.amber { border-color: rgba(244, 195, 90, 0.42); }
+.metric-card.teal { border-color: rgba(126, 226, 214, 0.42); }
+
+.metric-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
-  padding: 36px 40px;
-  border-radius: 20px;
-  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-  color: #ffffff;
-  overflow: hidden;
 }
 
-.hero-glow {
-  position: absolute;
-  top: -50px;
-  right: -50px;
-  width: 300px;
-  height: 300px;
-  background: radial-gradient(circle, rgba(16,185,129,0.15) 0%, rgba(0,0,0,0) 70%);
-  border-radius: 50%;
-  pointer-events: none;
+.metric-title {
+  color: #69778a;
+  font-size: 14px;
 }
 
-.hero-content {
-  position: relative;
-  z-index: 1;
-}
-
-.hero-eyebrow {
+.metric-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 12px;
-  margin-bottom: 12px;
-  background: rgba(255, 255, 255, 0.1);
-  border-radius: 20px;
-  color: #94a3b8;
-  font-size: 13px;
-  backdrop-filter: blur(4px);
-}
-
-.hero-card h1 {
-  margin: 0 0 12px;
-  font-size: 28px;
-  font-weight: 700;
-  letter-spacing: 0.5px;
-}
-
-.hero-text {
-  margin: 0;
-  max-width: 560px;
-  color: #cbd5e1;
-  font-size: 15px;
-  line-height: 1.6;
-}
-
-.hero-actions {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  gap: 16px;
-}
-
-/* ========== 2. 数据统计网格 ========== */
-.stat-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 20px;
-}
-
-.stat-card {
-  position: relative;
-  padding: 24px;
-  background: #ffffff;
-  border-radius: 16px;
-  border: 1px solid #f1f5f9;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.stat-icon {
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
   justify-content: center;
-  font-size: 24px;
-  margin-bottom: 16px;
+  background: #f6faf8;
+  color: #27ba82;
+  font-size: 20px;
 }
 
-/* 颜色辅助类 */
-.bg-emerald-50 { background-color: #ecfdf5; }
-.text-emerald-500 { color: #10b981; }
-.bg-orange-50 { background-color: #fff7ed; }
-.text-orange-500 { color: #f97316; }
-.bg-blue-50 { background-color: #eff6ff; }
-.text-blue-500 { color: #3b82f6; }
-
-.stat-info {
-  flex-grow: 1;
+.metric-value-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-top: 24px;
 }
 
-.stat-label {
-  display: block;
-  color: #64748b;
-  font-size: 14px;
-  margin-bottom: 8px;
-}
-
-.stat-card strong {
-  display: block;
-  color: #0f172a;
-  font-size: 32px;
+.metric-value-row strong {
+  font-size: 44px;
   line-height: 1;
-  font-weight: 700;
+  color: #172033;
 }
 
-.stat-action {
+.metric-unit {
+  font-size: 14px;
+  color: #8b97a8;
+}
+
+.metric-foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
   margin-top: 20px;
-  padding-top: 16px;
-  border-top: 1px dashed #f1f5f9;
-  color: #94a3b8;
-  font-size: 13px;
-  transition: color 0.2s;
-}
-
-.stat-card:hover .stat-action {
-  color: #10b981;
-}
-
-/* 带有待办事项的醒目卡片 */
-.stat-card.accent-orange {
-  border-color: #ffedd5;
-  background: linear-gradient(to bottom right, #ffffff, #fffcf8);
-}
-.stat-card.accent-orange:hover .stat-action {
-  color: #f97316;
-}
-
-/* ========== 3. 底部双列面板 ========== */
-.panel-grid {
-  display: grid;
-  grid-template-columns: 1.4fr 1fr;
-  gap: 20px;
-}
-
-.panel-card {
-  background: #ffffff;
-  border-radius: 20px;
-  padding: 28px;
-  border: 1px solid #f1f5f9;
-}
-
-.panel-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 24px;
-}
-
-.head-title {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.title-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 20px;
-}
-
-.bg-green-50 { background-color: #f0fdf4; }
-.text-green-600 { color: #16a34a; }
-
-.panel-head h2 {
-  margin: 0 0 4px;
-  color: #0f172a;
-  font-size: 18px;
-  font-weight: 600;
-}
-
-.panel-head p {
-  margin: 0;
-  color: #64748b;
+  padding-top: 14px;
+  border-top: 1px dashed #e7eef2;
+  color: #7b8796;
   font-size: 13px;
 }
 
-/* 快捷入口网格 */
-.quick-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 16px;
+.feature-panel {
+  grid-column: 1 / -1;
 }
 
-.quick-card {
+.section-head {
   display: flex;
   align-items: flex-start;
+  justify-content: space-between;
   gap: 16px;
-  padding: 20px;
-  background: #f8fafc;
-  border-radius: 16px;
-  border: 1px solid #f1f5f9;
+  margin-bottom: 20px;
 }
 
-.qc-icon {
-  font-size: 24px;
-  color: #64748b;
-  padding: 10px;
-  background: #ffffff;
-  border-radius: 10px;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.05);
-  transition: all 0.2s;
+.section-head.compact {
+  margin-bottom: 18px;
 }
 
-.quick-card:hover .qc-icon {
-  color: #10b981;
-  transform: scale(1.05);
+.section-head h2 {
+  margin: 0 0 6px;
+  font-size: 20px;
+  color: #172033;
 }
 
-.qc-content strong {
-  display: block;
-  margin-bottom: 6px;
-  color: #1e293b;
-  font-size: 15px;
-}
-
-.qc-content span {
-  display: block;
-  color: #64748b;
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-/* 待处理列表 */
-.pending-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.pending-item {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 18px 20px;
-  background: #fffcf8;
-  border: 1px solid #ffedd5;
-  border-radius: 16px;
-}
-
-.pending-icon {
-  font-size: 24px;
-  color: #f59e0b;
-}
-
-.pending-content {
-  flex-grow: 1;
-}
-
-.pending-content strong {
-  display: block;
-  margin-bottom: 4px;
-  color: #334155;
-  font-size: 15px;
-}
-
-.pending-content p {
+.section-head p {
   margin: 0;
-  color: #64748b;
+  color: #6d7a8c;
   font-size: 13px;
-  line-height: 1.5;
+  line-height: 1.65;
 }
 
-.pending-arrow {
-  color: #cbd5e1;
-  font-size: 18px;
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
 }
 
-/* 空状态 */
-.empty-panel {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 48px 20px;
-  text-align: center;
-  background: #f8fafc;
-  border-radius: 16px;
-  border: 1px dashed #e2e8f0;
+.feature-item {
+  appearance: none;
+  border: 1px solid #edf1f4;
+  border-radius: 20px;
+  background: linear-gradient(180deg, #fff 0%, #fbfdfc 100%);
+  padding: 18px 16px 16px;
+  text-align: left;
 }
 
-.empty-icon {
-  font-size: 48px;
-  color: #10b981;
-  margin-bottom: 16px;
-  opacity: 0.8;
-}
-
-.empty-panel h3 {
-  margin: 0 0 8px;
-  color: #1e293b;
+.feature-item strong {
+  display: block;
+  margin-top: 14px;
+  color: #1a2435;
   font-size: 16px;
 }
 
-.empty-panel p {
-  margin: 0;
-  color: #64748b;
+.feature-item small {
+  display: block;
+  margin-top: 6px;
+  color: #7b8798;
+  line-height: 1.55;
+}
+
+.feature-art {
+  position: relative;
+  width: 100%;
+  height: 116px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  overflow: hidden;
+  background: linear-gradient(135deg, #f3faf6 0%, #fff8e5 100%);
+}
+
+.feature-art__image,
+.feature-art__overlay {
+  position: absolute;
+  inset: 0;
+}
+
+.feature-art__image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: var(--feature-image-position, center center);
+  transform: scale(1.02);
+}
+
+.feature-art__overlay {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.38)),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.04) 12%, rgba(255, 255, 255, 0.72) 100%);
+}
+
+.feature-art::before,
+.feature-art::after {
+  position: absolute;
+  content: '';
+}
+
+.feature-art::before {
+  right: -18px;
+  top: -22px;
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  opacity: 0.75;
+}
+
+.feature-art::after {
+  left: -18px;
+  bottom: -26px;
+  width: 108px;
+  height: 72px;
+  border-radius: 999px;
+  opacity: 0.52;
+}
+
+.feature-art__badge,
+.feature-art__panel,
+.feature-art strong,
+.feature-art small {
+  position: relative;
+  z-index: 1;
+}
+
+.feature-art__badge {
+  align-self: flex-start;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  color: #506073;
+  background: rgba(255, 255, 255, 0.76);
+  border: 1px solid rgba(255, 255, 255, 0.88);
+}
+
+.feature-art__panel {
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 16px;
+  color: #ffffff;
+  box-shadow: 0 10px 20px rgba(15, 23, 42, 0.12);
+  font-size: 22px;
+}
+
+.feature-art strong {
+  color: #1a2435;
+  font-size: 16px;
+  line-height: 1.2;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.feature-art small {
+  color: #718094;
+  font-size: 12px;
+}
+
+.feature-art.leafy::before,
+.feature-art.leafy::after {
+  background: linear-gradient(135deg, rgba(70, 197, 115, 0.18) 0%, rgba(47, 157, 87, 0.08) 100%);
+}
+
+.feature-art.leafy .feature-art__panel {
+  background: linear-gradient(135deg, #46c573 0%, #2f9d57 100%);
+}
+
+.feature-art.corn::before {
+  background: linear-gradient(135deg, rgba(255, 216, 108, 0.26) 0%, rgba(246, 184, 54, 0.1) 100%);
+}
+
+.feature-art.corn::after {
+  background: linear-gradient(135deg, rgba(133, 216, 107, 0.22) 0%, rgba(78, 169, 83, 0.08) 100%);
+}
+
+.feature-art.corn .feature-art__panel {
+  background: linear-gradient(135deg, #ffc94d 0%, #f0b12e 100%);
+}
+
+.feature-art.tomato::before,
+.feature-art.tomato::after {
+  background: linear-gradient(135deg, rgba(255, 122, 109, 0.2) 0%, rgba(237, 84, 70, 0.08) 100%);
+}
+
+.feature-art.tomato .feature-art__panel {
+  background: linear-gradient(135deg, #ff7a6d 0%, #ed5446 100%);
+}
+
+.feature-art.pepper::before,
+.feature-art.pepper::after {
+  background: linear-gradient(135deg, rgba(255, 204, 77, 0.22) 0%, rgba(243, 158, 22, 0.08) 100%);
+}
+
+.feature-art.pepper .feature-art__panel {
+  background: linear-gradient(135deg, #ffb93c 0%, #f39e16 100%);
+}
+
+.donut-wrap {
+  display: grid;
+  gap: 22px;
+}
+
+.donut-chart {
+  position: relative;
+  width: 260px;
+  height: 260px;
+  margin: 6px auto 0;
+  border-radius: 50%;
+}
+
+.donut-chart::after {
+  position: absolute;
+  inset: 42px;
+  content: '';
+  background: linear-gradient(180deg, #ffffff 0%, #f8fbfb 100%);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(229, 236, 242, 0.9);
+}
+
+.donut-center {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.donut-center span {
+  color: #7a8697;
+  font-size: 13px;
+}
+
+.donut-center strong {
+  margin-top: 8px;
+  font-size: 40px;
+  line-height: 1;
+  color: #182133;
+}
+
+.legend-list {
+  display: grid;
+  gap: 14px;
+}
+
+.legend-item,
+.legend-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.legend-main {
+  justify-content: flex-start;
+  gap: 10px;
+}
+
+.legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+
+.legend-dot.green {
+  background: #28cf91;
+}
+
+.legend-dot.amber {
+  background: #ecaa34;
+}
+
+.legend-label {
+  color: #5e6c7c;
   font-size: 14px;
 }
 
-/* ========== 响应式设计 ========== */
-@media (max-width: 1200px) {
-  .stat-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  .panel-grid {
+.legend-item strong {
+  font-size: 18px;
+  color: #1b2536;
+}
+
+.bottom-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(320px, 0.95fr);
+  gap: 22px;
+}
+
+.chart-tabs {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.chart-tab-btn,
+.progress-tag {
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid #e7edf1;
+  background: #fbfdfd;
+  color: #718093;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.chart-tab-btn.active,
+.progress-tag {
+  color: #239f73;
+  border-color: rgba(39, 197, 139, 0.24);
+  background: rgba(39, 197, 139, 0.08);
+}
+
+.chart-legend {
+  display: flex;
+  gap: 18px;
+  margin-bottom: 12px;
+  color: #6c7a8a;
+  font-size: 13px;
+}
+
+.chart-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.line-chart {
+  position: relative;
+  min-height: 308px;
+  padding-top: 18px;
+  border-top: 1px solid #edf1f4;
+}
+
+.line-chart__svg {
+  width: 100%;
+  height: 256px;
+  overflow: visible;
+}
+
+.chart-grid-line {
+  stroke: #e9eff4;
+  stroke-width: 1;
+}
+
+.chart-line {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.chart-line--green {
+  stroke: #22c98b;
+}
+
+.chart-line--amber {
+  stroke: #f0b64b;
+}
+
+.chart-hover-zone {
+  fill: transparent;
+  cursor: pointer;
+}
+
+.chart-point {
+  stroke: #ffffff;
+  stroke-width: 2.5;
+  cursor: pointer;
+  transition: transform 0.18s ease, r 0.18s ease;
+  transform-origin: center;
+}
+
+.chart-point:hover {
+  transform: scale(1.08);
+}
+
+.chart-point--green {
+  fill: #22c98b;
+}
+
+.chart-point--amber {
+  fill: #f0b64b;
+}
+
+.line-chart__labels {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 2px;
+  padding: 0 6px;
+}
+
+.line-chart__label {
+  text-align: center;
+  color: #718094;
+  font-size: 13px;
+}
+
+.chart-tooltip {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  gap: 5px;
+  min-width: 138px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  border: 1px solid rgba(226, 232, 240, 0.92);
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.12);
+  color: #536274;
+  font-size: 12px;
+  transform: translate(-50%, calc(-100% - 12px));
+  pointer-events: none;
+}
+
+.chart-tooltip strong {
+  color: #172033;
+  font-size: 13px;
+}
+
+.progress-list {
+  display: grid;
+  gap: 18px;
+}
+
+.progress-item {
+  display: grid;
+  gap: 10px;
+}
+
+.progress-copy {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.progress-copy span {
+  color: #5f6d7d;
+}
+
+.progress-copy strong {
+  color: #23aa79;
+  font-size: 18px;
+}
+
+.progress-track {
+  height: 13px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: linear-gradient(90deg, #edf6f2 0%, #f3f6f9 100%);
+}
+
+.progress-fill {
+  height: 100%;
+  border-radius: inherit;
+}
+
+.pending-box {
+  margin-top: 24px;
+  padding: 18px;
+  border-radius: 20px;
+  background: linear-gradient(180deg, #fbfcfc 0%, #f7faf9 100%);
+  border: 1px solid #eef2f5;
+}
+
+.pending-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.pending-head h3 {
+  margin: 0;
+  font-size: 16px;
+  color: #192335;
+}
+
+.pending-head span {
+  font-size: 12px;
+  color: #6f7d8d;
+}
+
+.pending-line {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 0;
+  border: 0;
+  border-top: 1px dashed #e6edf0;
+  background: transparent;
+  text-align: left;
+  color: inherit;
+}
+
+.pending-line:first-of-type {
+  border-top: 0;
+}
+
+.pending-line-copy strong {
+  display: block;
+  color: #202a3c;
+  font-size: 14px;
+}
+
+.pending-line-copy small {
+  display: block;
+  margin-top: 5px;
+  color: #778598;
+  line-height: 1.55;
+}
+
+.empty-box {
+  margin-top: 24px;
+  min-height: 120px;
+  display: grid;
+  place-items: center;
+  gap: 8px;
+  border-radius: 20px;
+  background: #f9fcfb;
+  border: 1px dashed #dbe8e2;
+  color: #30b887;
+}
+
+.empty-box .el-icon {
+  font-size: 26px;
+}
+
+@media (max-width: 1380px) {
+  .top-grid,
+  .bottom-grid,
+  .overview-shell {
     grid-template-columns: 1fr;
+  }
+
+  .metric-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .feature-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .donut-wrap {
+    grid-template-columns: minmax(240px, 280px) 1fr;
+    align-items: center;
   }
 }
 
-@media (max-width: 768px) {
-  .hero-card {
-    flex-direction: column;
-    align-items: flex-start;
-    padding: 24px;
+@media (max-width: 920px) {
+  .dashboard-page {
+    gap: 18px;
   }
-  .hero-actions {
-    width: 100%;
-    flex-direction: column;
-  }
-  .hero-actions .el-button {
-    width: 100%;
-    margin-left: 0 !important;
-  }
-  .stat-grid,
-  .quick-grid {
+
+  .metric-area,
+  .metric-row,
+  .feature-grid,
+  .donut-wrap {
     grid-template-columns: 1fr;
+  }
+
+  .overview-shell,
+  .metric-card,
+  .feature-panel,
+  .donut-panel,
+  .chart-panel,
+  .progress-panel {
+    padding: 18px;
+  }
+
+  .line-chart {
+    overflow-x: auto;
+  }
+
+  .line-chart::-webkit-scrollbar {
+    height: 6px;
+  }
+
+  .line-chart::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.35);
+    border-radius: 999px;
   }
 }
 </style>

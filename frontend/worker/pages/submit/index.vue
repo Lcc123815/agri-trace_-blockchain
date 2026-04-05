@@ -1,32 +1,63 @@
 <template>
   <view class="page-shell">
-    <view class="hero-panel">
-      <view class="hero-chip">{{ roleLabel }}填写页</view>
-      <view class="hero-title">{{ pageTitle }}</view>
-      <view class="hero-desc">扫码后先看商品信息，再把这一环要填的内容补完整。</view>
+    <view class="submit-hero">
+      <view class="submit-hero__top">
+        <view>
+          <view class="submit-hero__chip">{{ roleLabel }}录入</view>
+          <view class="submit-hero__title">{{ pageTitle }}</view>
+          <view class="submit-hero__desc">先确认商品，再补这一环现场信息，整页只保留当前最需要的内容。</view>
+        </view>
+        <view class="submit-hero__badge">{{ roleLabel }}</view>
+      </view>
+      <view class="submit-hero__stats">
+        <view class="submit-stat">
+          <text class="submit-stat__value">{{ productInfo ? '已识别' : '待录入' }}</text>
+          <text class="submit-stat__label">当前进度</text>
+        </view>
+        <view class="submit-stat">
+          <text class="submit-stat__value">{{ imagePaths.length }}</text>
+          <text class="submit-stat__label">已选图片</text>
+        </view>
+        <view class="submit-stat">
+          <text class="submit-stat__value">{{ fields.length }}</text>
+          <text class="submit-stat__label">待填字段</text>
+        </view>
+      </view>
     </view>
 
-    <view class="surface-card">
+    <view class="surface-card entry-card">
       <view class="section-head">
         <view>
-          <view class="section-title">扫码或输入商品编号</view>
-          <view class="section-desc">可以直接扫码，也可以手动输入编号。</view>
+          <view class="section-title">先录入商品编号</view>
+          <view class="section-desc">手动录入和扫码都放在这里，先查到商品，再展开下面的填写区。</view>
         </view>
         <view class="section-tag">步骤 1</view>
       </view>
 
-      <view class="field">
-        <view class="label">商品编号</view>
-        <input v-model="productCode" class="input" placeholder="请输入或扫码识别商品编号" />
+      <view class="entry-box">
+        <view class="entry-box__label">商品编号</view>
+        <input v-model="productCode" class="entry-box__input" placeholder="请输入或扫码识别商品编号" />
+        <view class="entry-box__hint">例如：PRD202603151301255F3C</view>
       </view>
 
-      <view class="action-row">
-        <button class="primary-btn" @click="scanProductCode">扫码识别</button>
-        <button class="ghost-btn" @click="loadProduct">查询商品</button>
+      <view class="entry-actions">
+        <button class="ghost-btn entry-btn" @click="scanProductCode">扫码识别</button>
+        <button class="primary-btn entry-btn" @click="loadProduct">查询商品</button>
+      </view>
+
+      <view class="entry-tips">
+        <view class="entry-tip">
+          <text class="entry-tip__dot"></text>
+          <text>手动输入不会推进链路，只用于查商品和补资料。</text>
+        </view>
+        <view class="entry-tip">
+          <text class="entry-tip__dot"></text>
+          <text>只有真实扫码进入下一环，系统才会确认交接。</text>
+        </view>
       </view>
     </view>
 
-    <view v-if="productInfo" class="surface-card">
+    <view v-if="productInfo" class="surface-card product-card">
       <view class="section-head">
         <view>
           <view class="section-title">{{ productInfo.product_name }}</view>
@@ -35,7 +66,7 @@
         <view class="status-pill">{{ productInfo.expected_stage }}</view>
       </view>
 
-      <view class="mini-grid">
+      <view class="mini-grid mini-grid--product">
         <view class="mini-card">
           <view class="mini-card__label">当前状态</view>
           <view class="mini-card__value">{{ productInfo.current_status }}</view>
@@ -53,21 +84,21 @@
           <view class="timeline-body">
             <view class="timeline-name">{{ stageItem.stage_type }} · {{ stageItem.operator_name }}</view>
             <view class="timeline-time">{{ stageItem.created_at }}</view>
-            <view v-if="stageItem.images?.length" class="timeline-images">
-              <image
-                v-for="imagePath in stageItem.images"
-                :key="imagePath"
-                :src="toAbsoluteUrl(imagePath)"
-                mode="aspectFill"
-                class="timeline-image"
-              />
-            </view>
+          <view v-if="(stageItem.image_urls && stageItem.image_urls.length) || (stageItem.images && stageItem.images.length)" class="timeline-images">
+            <image
+              v-for="imagePath in (stageItem.image_urls && stageItem.image_urls.length ? stageItem.image_urls : stageItem.images)"
+              :key="imagePath"
+              :src="imagePath.startsWith('http') ? imagePath : toAbsoluteUrl(imagePath)"
+              mode="aspectFill"
+              class="timeline-image"
+            />
+          </view>
           </view>
         </view>
       </view>
     </view>
 
-    <view v-if="productInfo" class="surface-card">
+    <view v-if="productInfo" class="surface-card form-card">
       <view class="section-head">
         <view>
           <view class="section-title">填写{{ roleLabel }}信息</view>
@@ -580,22 +611,184 @@ function backWorkbench() {
 </script>
 
 <style scoped lang="scss">
+.submit-hero {
+  padding: 30rpx 30rpx 26rpx;
+  border-radius: 32rpx;
+  background:
+    radial-gradient(circle at top right, rgba(255, 255, 255, 0.22), transparent 28%),
+    linear-gradient(135deg, #186fe8 0%, #2494ff 58%, #63c7ff 100%);
+  box-shadow: 0 22rpx 56rpx rgba(27, 92, 180, 0.18);
+  color: #ffffff;
+}
+
+.submit-hero__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 22rpx;
+}
+
+.submit-hero__chip,
+.submit-hero__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8rpx 16rpx;
+  border-radius: 999rpx;
+  background: rgba(255, 255, 255, 0.16);
+  font-size: 22rpx;
+}
+
+.submit-hero__title {
+  margin-top: 16rpx;
+  font-size: 48rpx;
+  line-height: 1.18;
+  font-weight: 700;
+}
+
+.submit-hero__desc {
+  margin-top: 14rpx;
+  font-size: 24rpx;
+  line-height: 1.7;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.submit-hero__stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16rpx;
+  margin-top: 24rpx;
+}
+
+.submit-stat {
+  padding: 18rpx 18rpx 16rpx;
+  border-radius: 22rpx;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1rpx solid rgba(255, 255, 255, 0.16);
+}
+
+.submit-stat__value {
+  display: block;
+  font-size: 28rpx;
+  font-weight: 700;
+}
+
+.submit-stat__label {
+  display: block;
+  margin-top: 8rpx;
+  font-size: 21rpx;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.entry-card,
+.product-card,
+.form-card {
+  margin-top: 20rpx;
+}
+
+.entry-box {
+  margin-top: 20rpx;
+  padding: 24rpx;
+  border-radius: 24rpx;
+  background: linear-gradient(180deg, #f6faff 0%, #eef5ff 100%);
+  border: 1rpx solid #d9e9ff;
+}
+
+.entry-box__label {
+  font-size: 24rpx;
+  color: #5b7190;
+}
+
+.entry-box__input {
+  margin-top: 14rpx;
+  min-height: 92rpx;
+  padding: 0 4rpx;
+  border-bottom: 2rpx solid #d3e2f7;
+  font-size: 38rpx;
+  font-weight: 700;
+  color: #17304f;
+}
+
+.entry-box__hint {
+  margin-top: 14rpx;
+  font-size: 22rpx;
+  color: #8a9ab0;
+}
+
+.entry-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16rpx;
+  margin-top: 22rpx;
+}
+
+.entry-btn {
+  margin: 0;
+}
+
+.entry-tips {
+  display: grid;
+  gap: 12rpx;
+  margin-top: 18rpx;
+}
+
+.entry-tip {
+  display: flex;
+  align-items: flex-start;
+  gap: 12rpx;
+  font-size: 22rpx;
+  line-height: 1.7;
+  color: #6f8298;
+}
+
+.entry-tip__dot {
+  width: 10rpx;
+  height: 10rpx;
+  margin-top: 12rpx;
+  border-radius: 50%;
+  background: #2b8cff;
+  flex-shrink: 0;
+}
+
 .timeline {
   margin-top: 24rpx;
+}
+
+.mini-grid--product {
+  margin-top: 20rpx;
+}
+
+.mini-grid--product .mini-card {
+  padding: 20rpx 22rpx;
+  border-radius: 22rpx;
+  background: #f7faff;
+  border: 1rpx solid #e1ecfb;
+}
+
+.mini-grid--product .mini-card__label {
+  font-size: 22rpx;
+  color: #7f92a8;
+}
+
+.mini-grid--product .mini-card__value {
+  margin-top: 8rpx;
+  font-size: 26rpx;
+  font-weight: 700;
+  color: #1c3150;
 }
 
 .profile-inline {
   margin-bottom: 12rpx;
   padding: 22rpx;
   border-radius: 18rpx;
-  background: #f7fbf9;
-  border: 1rpx solid #e2eee8;
+  background: #f8fbff;
+  border: 1rpx solid #e0ebfa;
 }
 
 .profile-inline__title {
   font-size: 24rpx;
   font-weight: 700;
-  color: #2a4a40;
+  color: #23415f;
 }
 
 .profile-inline__row {
@@ -611,13 +804,13 @@ function backWorkbench() {
 
 .profile-inline__label {
   font-size: 20rpx;
-  color: #8aa19a;
+  color: #8b9db1;
 }
 
 .profile-inline__value {
   margin-top: 8rpx;
   font-size: 24rpx;
-  color: #223a31;
+  color: #20324a;
   word-break: break-all;
 }
 
@@ -625,7 +818,7 @@ function backWorkbench() {
   margin-top: 18rpx;
   font-size: 22rpx;
   line-height: 1.7;
-  color: #71a090;
+  color: #4f84d7;
 }
 
 .picker-field {
@@ -636,12 +829,12 @@ function backWorkbench() {
   margin-top: 14rpx;
   min-height: 88rpx;
   padding: 0 4rpx;
-  border-bottom: 2rpx solid #d8ddd5;
+  border-bottom: 2rpx solid #d9e4f4;
 }
 
 .picker-field__placeholder {
   font-size: 27rpx;
-  color: #a9b7b2;
+  color: #a6b5c7;
 }
 
 .input-suffix {
@@ -657,26 +850,26 @@ function backWorkbench() {
 .input-suffix__text {
   flex-shrink: 0;
   font-size: 24rpx;
-  color: #7f9790;
+  color: #7f92a8;
 }
 
 .picker-field__value {
   flex: 1;
   font-size: 27rpx;
-  color: #233226;
+  color: #20324a;
   word-break: break-all;
 }
 
 .picker-field__action {
   flex-shrink: 0;
   font-size: 22rpx;
-  color: #71a090;
+  color: #4f84d7;
 }
 
 .timeline-title {
   font-size: 24rpx;
   font-weight: 700;
-  color: #2f4032;
+  color: #23415f;
 }
 
 .timeline-item {
@@ -691,8 +884,8 @@ function backWorkbench() {
   height: 18rpx;
   margin-top: 8rpx;
   border-radius: 50%;
-  background: #9aa199;
-  box-shadow: 0 0 0 8rpx rgba(154, 161, 153, 0.12);
+  background: #7aa8ea;
+  box-shadow: 0 0 0 8rpx rgba(122, 168, 234, 0.16);
 }
 
 .timeline-images {
@@ -706,7 +899,7 @@ function backWorkbench() {
   width: 132rpx;
   height: 132rpx;
   border-radius: 16rpx;
-  background: #eef2ef;
+  background: #edf4ff;
 }
 
 @media (max-width: 560px) {
@@ -718,19 +911,19 @@ function backWorkbench() {
 .timeline-body {
   flex: 1;
   padding-bottom: 8rpx;
-  border-bottom: 2rpx solid rgba(111, 123, 111, 0.1);
+  border-bottom: 2rpx solid rgba(120, 146, 182, 0.14);
 }
 
 .timeline-name {
   font-size: 25rpx;
   font-weight: 600;
-  color: #253427;
+  color: #223853;
 }
 
 .timeline-time {
   margin-top: 8rpx;
   font-size: 21rpx;
-  color: #7a8678;
+  color: #7e91a8;
 }
 
 .image-list {
@@ -750,7 +943,7 @@ function backWorkbench() {
 
 .image-item {
   position: relative;
-  background: #eeefea;
+  background: #edf4ff;
 }
 
 .image-preview {
@@ -814,5 +1007,13 @@ function backWorkbench() {
   line-height: 1.75;
   color: #627162;
   word-break: break-all;
+}
+
+@media (max-width: 560px) {
+  .submit-hero__stats,
+  .entry-actions,
+  .profile-inline__row {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

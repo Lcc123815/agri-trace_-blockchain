@@ -24,6 +24,10 @@ const routes: RouteRecordRaw[] = [
     redirect: '/admin/dashboard',
   },
   {
+    path: '/admin',
+    redirect: '/admin/dashboard',
+  },
+  {
     path: '/mobile-access',
     name: 'MobileAccessGuide',
     component: MobileAccessGuide,
@@ -132,7 +136,7 @@ const routes: RouteRecordRaw[] = [
 ]
 
 const router = createRouter({
-  history: createWebHistory(),
+  history: createWebHistory(import.meta.env.BASE_URL),
   routes,
 })
 

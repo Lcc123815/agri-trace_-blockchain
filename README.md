@@ -36,27 +36,62 @@
 
 ## 🚀 快速开始
 
+### 一键部署（推荐）
+
+现在默认支持“后端直接托管三套前端静态资源”：
+
+- `/admin`：管理端
+- `/work`：工作人员端
+- `/`：消费者 H5
+
+首次部署直接执行：
+
+```bash
+bash scripts/deploy_static.sh
+bash scripts/start_backend.sh
+```
+
+后端 Python 依赖现在由 `uv` 统一管理；如果你需要手动初始化依赖，先执行：
+
+```bash
+cd backend && uv sync
+```
+
+当前项目建议使用 `Python 3.12`。
+
+启动后统一从 `http://127.0.0.1:8000` 访问：
+
+- 管理端：`http://127.0.0.1:8000/admin`
+- 工作人员端：`http://127.0.0.1:8000/work`
+- 消费者 H5：`http://127.0.0.1:8000/trace?code=商品编号`
+
 ### 1. 初始化数据库
 
 ```bash
-python3 init_db.py
+cd backend && uv run python -m backend.init_db
 ```
 
 ### 2. 启动后端
 
 **方式一：直接运行**
 ```bash
-python main.py
+cd backend && uv run python -m backend.main
 ```
 
 **方式二：使用脚本**
 ```bash
-./start.sh
+bash backend/start.sh 2
 ```
 
-后端将在 http://127.0.0.1:8000 启动
+后端将在 http://127.0.0.1:8000 启动。
 
-### 3. 启动 Web 管理端（管理员）
+如果你已经执行过 `bash scripts/deploy_static.sh`，那前端页面也会一起由后端托管：
+
+- 管理端：`/admin`
+- 工作人员端：`/work`
+- H5：`/`
+
+### 3. 单独启动 Web 管理端（开发模式）
 
 ```bash
 cd frontend/admin
@@ -66,7 +101,7 @@ npm run dev
 
 前端将在 http://localhost:3003 启动，只允许管理员账号登录。
 
-### 4. 启动 uniapp 移动端（农户 / 运输方 / 工厂 / 商店）
+### 4. 单独启动 uniapp 移动端（开发模式）
 
 ```bash
 cd frontend/uniapp
@@ -89,31 +124,27 @@ npm run dev:h5:trace
 
 ### 5. 二维码落地页配置
 
-后端不再写死 `yourdomain.com`。当前默认按下面三套端口区分：
-
-- 业务角色 uniapp H5：`3001`
-- 消费者溯源 H5：`3002`
-- 管理端：`3003`
+后端不再写死 `yourdomain.com`。当前默认建议统一挂到同一个后端域名下面：
 
 默认环境变量建议这样配：
 
 ```bash
-export MOBILE_APP_BASE_URL="http://127.0.0.1:3001/#"
-export CONSUMER_TRACE_BASE_URL="http://127.0.0.1:3002/#/pages/trace/index"
+export MOBILE_APP_BASE_URL="http://127.0.0.1:8000/work/#"
+export CONSUMER_TRACE_BASE_URL="http://127.0.0.1:8000/trace"
 ```
 
 这样会自动生成：
-- 扫码填写页：`/pages/submit/index`
+- 扫码填写页：`/work/#/pages/submit/index`
 - 入驻申请页：`/pages/onboarding/index`
 
-消费者溯源页单独走 `3002` 的 `trace` 页面。
+消费者溯源页默认走根路径 H5 的 `/trace?code=商品编号`。
 
 如果你确实要单独覆盖某一页，再额外配置：
 
 ```bash
-export MOBILE_SCAN_BASE_URL="http://127.0.0.1:3001/#/pages/submit/index"
-export CONSUMER_TRACE_BASE_URL="http://127.0.0.1:3002/#/pages/trace/index"
-export MOBILE_ONBOARDING_BASE_URL="http://127.0.0.1:3001/#/pages/onboarding/index"
+export MOBILE_SCAN_BASE_URL="http://127.0.0.1:8000/work/#/pages/submit/index"
+export CONSUMER_TRACE_BASE_URL="http://127.0.0.1:8000/trace"
+export MOBILE_ONBOARDING_BASE_URL="http://127.0.0.1:8000/work/#/pages/onboarding/index"
 ```
 
 ## 👥 测试账号

@@ -38,6 +38,16 @@ uni.scanCode 在 H5 尤其是桌面浏览器里经常不可用。
 这里统一做降级：先尝试原生扫码，失败后在 H5 改为选择二维码图片并用浏览器能力解析。
 */
 export function scanPayloadWithFallback() {
+  /*
+  2026-03-19
+  H5 首页扫码这里不要再先走 uni.scanCode。
+  实测很多手机浏览器里它要么没有任何反应，要么直接失败，用户感知就是“点了没调起摄像头”。
+  所以浏览器环境统一优先走我们自己的摄像头/选图方案，原生端再继续用 uni.scanCode。
+  */
+  if (isH5()) {
+    return scanQrByBrowserCameraOrImage()
+  }
+
   return new Promise((resolve, reject) => {
     uni.scanCode({
       onlyFromCamera: true,
@@ -74,7 +84,16 @@ async function scanQrByBrowserCameraOrImage() {
     try {
       return await scanQrByBrowserCamera()
     } catch (error) {
-      if (!isUserCancelledError(error)) {
+      if (isUserCancelledError(error)) {
+        throw error
+      }
+
+      /*
+      2026-03-19
+      这里不要再把“摄像头启动失败 / 权限被拒绝 / 非 HTTPS”一股脑伪装成“浏览器不支持识别”。
+      用户最需要知道的是到底为什么打不开摄像头，以及接下来该怎么办。
+      */
+      if (shouldFallbackToImageDecode(error)) {
         console.warn('[qr] browser live scan failed, fallback to image decode', error)
       } else {
         throw error
@@ -108,14 +127,25 @@ async function pickQrImageAndDecode() {
 }
 
 async function decodeQrByBarcodeDetector(imageUrl) {
-  if (!isH5() || typeof window.BarcodeDetector === 'undefined') {
+  if (!isH5()) {
     throw new Error('当前浏览器不支持二维码识别，请手动输入编号')
   }
 
-  const detector = new window.BarcodeDetector({ formats: ['qr_code'] })
   const image = await loadImage(imageUrl)
-  const results = await detector.detect(image)
-  return results?.[0]?.rawValue || ''
+  if (typeof window.BarcodeDetector !== 'undefined') {
+    const detector = new window.BarcodeDetector({ formats: ['qr_code'] })
+    const results = await detector.detect(image)
+    return results?.[0]?.rawValue || ''
+  }
+
+  try {
+    const { BrowserQRCodeReader } = await loadZxing()
+    const reader = new BrowserQRCodeReader()
+    const result = await reader.decodeFromImageElement(image)
+    return result?.getText ? result.getText() : result?.text || ''
+  } catch (_error) {
+    throw new Error('当前浏览器不支持二维码识别，请手动输入编号')
+  }
 }
 
 function loadImage(src) {
@@ -127,24 +157,41 @@ function loadImage(src) {
   })
 }
 
+let zxingModulePromise
+
+function loadZxing() {
+  if (!zxingModulePromise) {
+    zxingModulePromise = import('@zxing/browser')
+  }
+  return zxingModulePromise
+}
+
 function supportsBrowserLiveScan() {
-  return isH5() && !!window.BarcodeDetector && !!navigator.mediaDevices?.getUserMedia
+  return isH5() && isSecureCameraContext() && !!navigator.mediaDevices?.getUserMedia
 }
 
 function isUserCancelledError(error) {
   return error?.message === '已取消扫码'
 }
 
-async function scanQrByBrowserCamera() {
-  const stream = await navigator.mediaDevices.getUserMedia({
-    video: {
-      facingMode: { ideal: 'environment' },
-    },
-    audio: false,
-  })
+function shouldFallbackToImageDecode(error) {
+  const message = String(error?.message || '')
+  return !(
+    message.includes('安全连接') ||
+    message.includes('浏览器权限') ||
+    message.includes('摄像头启动失败') ||
+    message.includes('摄像头画面加载失败')
+  )
+}
 
+async function scanQrByBrowserCamera() {
   return new Promise((resolve, reject) => {
-    const detector = new window.BarcodeDetector({ formats: ['qr_code'] })
+    if (!isSecureCameraContext()) {
+      reject(new Error('当前页面不是安全连接，浏览器无法调用摄像头，请改用 HTTPS、localhost，或点“选图片”识别'))
+      return
+    }
+
+    const canUseBarcodeDetector = typeof window.BarcodeDetector !== 'undefined'
     const overlay = document.createElement('div')
     const panel = document.createElement('div')
     const title = document.createElement('div')
@@ -158,6 +205,7 @@ async function scanQrByBrowserCamera() {
 
     let stopped = false
     let rafId = 0
+    let stopDecoder = null
 
     overlay.style.cssText = [
       'position:fixed',
@@ -189,7 +237,6 @@ async function scanQrByBrowserCamera() {
     video.setAttribute('playsinline', 'true')
     video.setAttribute('autoplay', 'true')
     video.muted = true
-    video.srcObject = stream
     video.style.cssText = 'display:block;width:100%;aspect-ratio:3/4;object-fit:cover;background:#091310;'
 
     scanBox.style.cssText = [
@@ -249,7 +296,13 @@ async function scanQrByBrowserCamera() {
       if (rafId) {
         cancelAnimationFrame(rafId)
       }
-      stream.getTracks().forEach((track) => track.stop())
+      if (stopDecoder) {
+        stopDecoder()
+      }
+      if (video.srcObject) {
+        video.srcObject.getTracks().forEach((track) => track.stop())
+        video.srcObject = null
+      }
       overlay.remove()
     }
 
@@ -278,7 +331,14 @@ async function scanQrByBrowserCamera() {
       }
     }
 
-    video.onloadedmetadata = async () => {
+    const startBarcodeDetectorScan = async () => {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { ideal: 'environment' },
+        },
+        audio: false,
+      })
+      video.srcObject = stream
       try {
         await video.play()
       } catch (error) {
@@ -286,6 +346,7 @@ async function scanQrByBrowserCamera() {
         return
       }
 
+      const detector = new window.BarcodeDetector({ formats: ['qr_code'] })
       const detect = async () => {
         if (stopped) {
           return
@@ -309,8 +370,98 @@ async function scanQrByBrowserCamera() {
       rafId = requestAnimationFrame(detect)
     }
 
+    const startZxingScan = async () => {
+      try {
+        const { BrowserQRCodeReader } = await loadZxing()
+        const reader = new BrowserQRCodeReader()
+        stopDecoder = () => reader.reset()
+        reader.decodeFromVideoDevice(
+          undefined,
+          video,
+          (result, error) => {
+            if (stopped) {
+              return
+            }
+            if (result) {
+              const rawText = result.getText ? result.getText() : result.text || ''
+              resolveAndClose(rawText)
+              return
+            }
+            if (error && error.name && error.name !== 'NotFoundException') {
+              console.warn('[qr] zxing decode error', error)
+            }
+          },
+        )
+      } catch (_error) {
+        failAndClose(new Error('当前浏览器无法识别摄像头画面中的二维码'))
+      }
+    }
+
+    const startScan = async () => {
+      if (canUseBarcodeDetector) {
+        await startBarcodeDetectorScan()
+      } else {
+        await startZxingScan()
+      }
+    }
+
+    startScan().catch((error) => {
+      console.warn('[qr] start scan failed', error)
+      failAndClose(buildCameraFriendlyError(error))
+    })
+
     video.onerror = () => failAndClose(new Error('摄像头画面加载失败'))
   })
+}
+
+function isSecureCameraContext() {
+  if (!isH5()) {
+    return false
+  }
+
+  if (window.isSecureContext) {
+    return true
+  }
+
+  const host = window.location.hostname
+  return host === 'localhost' || host === '127.0.0.1'
+}
+
+function buildCameraFriendlyError(error) {
+  const name = String(error?.name || '')
+  const message = String(error?.message || '')
+
+  if (
+    name === 'NotAllowedError' ||
+    name === 'PermissionDeniedError' ||
+    message.includes('Permission denied') ||
+    message.includes('Permission dismissed')
+  ) {
+    return new Error('没有拿到摄像头权限，请在浏览器里允许相机访问后再试')
+  }
+
+  if (
+    name === 'NotFoundError' ||
+    name === 'DevicesNotFoundError'
+  ) {
+    return new Error('没有检测到可用摄像头，请检查设备摄像头或改用手动输入')
+  }
+
+  if (
+    name === 'NotReadableError' ||
+    name === 'TrackStartError'
+  ) {
+    return new Error('摄像头正被其他应用占用，请关闭后再试')
+  }
+
+  if (
+    name === 'NotSupportedError' ||
+    message.includes('not supported')
+  ) {
+    return new Error('当前浏览器不支持实时扫码，请改用系统浏览器或手动输入')
+  }
+
+  return new Error('摄像头启动失败，请检查浏览器权限，或确认当前页面使用的是 HTTPS / localhost')
 }
 
 function ensureScanStyles() {

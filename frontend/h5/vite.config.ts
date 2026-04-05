@@ -4,6 +4,7 @@ import vueJsx from '@vitejs/plugin-vue-jsx'
 import path from 'node:path'
 
 export default defineConfig({
+  base: process.env.VITE_PUBLIC_BASE || '/',
   plugins: [vue(), vueJsx()],
   resolve: {
     alias: {

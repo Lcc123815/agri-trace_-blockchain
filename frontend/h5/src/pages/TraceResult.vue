@@ -265,14 +265,14 @@
         <div class="service-panel__head">
           <div>
             <strong>在线客服</strong>
-            <p>有问题可以直接问，我会结合平台知识库回答。</p>
+            <p>有问题可以直接问，我会先查看当前商品档案，再尽量温柔清楚地回复你。</p>
           </div>
           <button class="service-panel__close" @click="serviceChat.show = false">
             <van-icon name="cross" size="18" />
           </button>
         </div>
 
-        <div class="service-panel__body">
+        <div ref="serviceBodyRef" class="service-panel__body">
           <div
             v-for="(item, idx) in serviceChat.messages"
             :key="`${item.role}-${idx}`"
@@ -310,7 +310,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref, computed } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { 
   Toast, 
   Icon as VanIcon, 
@@ -321,7 +321,9 @@ import {
 } from 'vant'
 
 // ===== 基础配置 =====
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'
+const rawApiBaseUrl = import.meta.env.VITE_API_BASE_URL
+const defaultBaseUrl = typeof window !== 'undefined' ? window.location.origin : ''
+const API_BASE_URL = rawApiBaseUrl === undefined ? defaultBaseUrl : rawApiBaseUrl
 
 function getResourceUrl(path: string): string {
   if (!path) return ''
@@ -351,6 +353,7 @@ function sortStagesLatestFirst(items: any[]): any[] {
 }
 const loading = ref(false)
 const error = ref<string | null>(null)
+const serviceBodyRef = ref<HTMLElement | null>(null)
 
 const preview = reactive<{ show: boolean; images: string[]; start: number }>({
   show: false,
@@ -374,7 +377,7 @@ const serviceChat = reactive({
   messages: [
     {
       role: 'assistant',
-      content: '你好，我是溯源客服。你可以问我扫码流转、资料审核、商品查看这些问题。',
+      content: '你好呀，我是溯源客服。我会先结合你当前看到的这件商品资料，再帮你回答流转、扫码和溯源相关问题。',
     },
   ] as Array<{ role: 'user' | 'assistant'; content: string }>,
 })
@@ -405,10 +408,23 @@ const coverImage = computed(() => {
 
 function getProductCodeFromUrl(): string | null {
   const url = new URL(window.location.href)
-  const fromQuery = url.searchParams.get('code')
+  const fromQuery = url.searchParams.get('code') || url.searchParams.get('product_code')
   if (fromQuery) return fromQuery
+
+  if (url.hash && url.hash.includes('?')) {
+    const hashQuery = url.hash.split('?')[1] || ''
+    const hashParams = new URLSearchParams(hashQuery)
+    const fromHash = hashParams.get('code') || hashParams.get('product_code')
+    if (fromHash) return fromHash
+  }
+
   const segments = url.pathname.split('/').filter(Boolean)
-  return segments[segments.length - 1] || null
+  if (segments.length >= 2 && segments[segments.length - 2] === 'trace') {
+    return segments[segments.length - 1] || null
+  }
+  const last = segments[segments.length - 1]
+  if (!last || last === 'trace') return null
+  return last
 }
 
 function translateKey(key: string): string {
@@ -635,6 +651,7 @@ async function sendServiceChat() {
     role: 'user',
     content: question,
   })
+  serviceChat.message = ''
   serviceChat.loading = true
   try {
     const res = await fetch(`${API_BASE_URL}/api/admin/system-settings/public-chat`, {
@@ -645,6 +662,8 @@ async function sendServiceChat() {
       body: JSON.stringify({
         message: question,
         history: serviceChat.messages.slice(0, -1),
+        product_id: productData.value?.product_id || null,
+        product_code: productCode.value || productData.value?.product_code || null,
       }),
     })
 
@@ -657,7 +676,6 @@ async function sendServiceChat() {
       role: 'assistant',
       content: data.reply || '已收到，但暂时没有生成回复。',
     })
-    serviceChat.message = ''
   } catch (error: any) {
     console.error(error)
     serviceChat.messages.push({
@@ -668,6 +686,15 @@ async function sendServiceChat() {
   } finally {
     serviceChat.loading = false
   }
+}
+
+function scrollServiceToBottom() {
+  nextTick(() => {
+    if (!serviceBodyRef.value) {
+      return
+    }
+    serviceBodyRef.value.scrollTop = serviceBodyRef.value.scrollHeight
+  })
 }
 
 // ===== API请求 =====
@@ -690,6 +717,7 @@ async function fetchTrace() {
     const data = await res.json()
     
     productData.value = {
+      product_id: data.product_id,
       product_code: data.product_code,
       product_name: data.product_name,
       category: data.category,
@@ -715,6 +743,16 @@ async function fetchTrace() {
 onMounted(() => {
   fetchTrace()
 })
+
+watch(
+  () => [serviceChat.show, serviceChat.loading, serviceChat.messages.length],
+  () => {
+    if (!serviceChat.show) {
+      return
+    }
+    scrollServiceToBottom()
+  },
+)
 </script>
 
 <style scoped>

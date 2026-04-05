@@ -3,18 +3,10 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
-REQ_FILE="${PROJECT_ROOT}/requirements.txt"
-if [ ! -f "${REQ_FILE}" ]; then
-  REQ_FILE="${SCRIPT_DIR}/requirements.txt"
-fi
-if [ ! -f "${REQ_FILE}" ]; then
-  if command -v rg >/dev/null 2>&1; then
-    REQ_FILE="$(rg --files -g 'requirements.txt' "${PROJECT_ROOT}" | head -n 1)"
-  else
-    REQ_FILE="$(find "${PROJECT_ROOT}" -maxdepth 3 -name requirements.txt -print -quit 2>/dev/null || true)"
-  fi
-fi
-VENV_DIR="${SCRIPT_DIR}/.venv"
+BACKEND_ROOT="${SCRIPT_DIR}"
+PYPROJECT_FILE="${BACKEND_ROOT}/pyproject.toml"
+UV_LOCK_FILE="${BACKEND_ROOT}/uv.lock"
+VENV_DIR="${BACKEND_ROOT}/.venv"
 LOG_DIR="${SCRIPT_DIR}/logs"
 PID_FILE="${LOG_DIR}/backend.pid"
 LOG_FILE="${LOG_DIR}/backend.log"
@@ -22,36 +14,23 @@ HOST="0.0.0.0"
 PORT="${BACKEND_PORT:-9002}"
 TEST_PORT="${BACKEND_TEST_PORT:-9002}"
 
-ensure_venv() {
-  if [ ! -d "${VENV_DIR}" ] || [ ! -f "${VENV_DIR}/bin/activate" ]; then
-    echo "未检测到可用 .venv，自动创建中..."
-    python3 -m venv "${VENV_DIR}"
-    source "${VENV_DIR}/bin/activate"
-    python -m pip install --upgrade pip
-    if [ -f "${REQ_FILE}" ]; then
-      python -m pip install -r "${REQ_FILE}"
-    else
-      echo "未找到 requirements.txt，请确认项目路径或手动安装依赖。"
-      exit 1
-    fi
-  else
-    source "${VENV_DIR}/bin/activate"
+ensure_uv() {
+  if ! command -v uv >/dev/null 2>&1; then
+    echo "未检测到 uv，请先安装 uv。"
+    exit 1
+  fi
+  if [ ! -f "${PYPROJECT_FILE}" ]; then
+    echo "未找到 pyproject.toml，无法使用 uv 管理依赖。"
+    exit 1
   fi
 }
 
 ensure_deps() {
-  python - <<'PY' || NEED_INSTALL=1
-import importlib
-importlib.import_module("uvicorn")
-PY
-  if [ "${NEED_INSTALL:-0}" -eq 1 ]; then
-    if [ -f "${REQ_FILE}" ]; then
-      echo "检测到缺少依赖，正在安装 requirements.txt..."
-      python -m pip install -r "${REQ_FILE}"
-    else
-      echo "缺少依赖且未找到 requirements.txt，请手动安装 uvicorn 等依赖。"
-      exit 1
-    fi
+  cd "${BACKEND_ROOT}"
+  if [ -f "${UV_LOCK_FILE}" ]; then
+    uv sync --frozen
+  else
+    uv sync
   fi
 }
 
@@ -83,7 +62,7 @@ is_running() {
 }
 
 start_server() {
-  ensure_venv
+  ensure_uv
   ensure_deps
   ensure_logs
   if is_running; then
@@ -94,9 +73,9 @@ start_server() {
     echo "端口 ${PORT} 已被占用，请先释放端口或通过 BACKEND_PORT 指定端口。"
     exit 1
   fi
-  cd "${PROJECT_ROOT}"
+  cd "${BACKEND_ROOT}"
   echo "启动后端（持久运行）..."
-  nohup python -m uvicorn backend.app:app --host "${HOST}" --port "${PORT}" > "${LOG_FILE}" 2>&1 &
+  nohup uv run uvicorn backend.app:app --host "${HOST}" --port "${PORT}" > "${LOG_FILE}" 2>&1 &
   echo $! > "${PID_FILE}"
   echo "已启动，PID=$(cat "${PID_FILE}")，日志：${LOG_FILE}"
 }
@@ -115,14 +94,14 @@ stop_server() {
 }
 
 test_server() {
-  ensure_venv
+  ensure_uv
   ensure_deps
   ensure_logs
   if ! check_port_free "${TEST_PORT}"; then
     echo "端口 ${TEST_PORT} 已被占用，请先释放端口或通过 BACKEND_TEST_PORT 指定端口。"
     exit 1
   fi
-  cd "${PROJECT_ROOT}"
+  cd "${BACKEND_ROOT}"
   echo "测试运行后端（端口 ${TEST_PORT}）..."
   echo "按 Ctrl+C 结束测试"
   if command -v curl >/dev/null 2>&1; then
@@ -140,7 +119,7 @@ test_server() {
       fi
     ) &
   fi
-  python -m uvicorn backend.app:app --host "127.0.0.1" --port "${TEST_PORT}" 2>&1 | tee -a "${LOG_FILE}"
+  uv run uvicorn backend.app:app --host "${HOST}" --port "${TEST_PORT}" 2>&1 | tee -a "${LOG_FILE}"
 }
 
 show_logs() {

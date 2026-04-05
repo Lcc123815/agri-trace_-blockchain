@@ -153,7 +153,7 @@ function closeQrModal() {
 
 .hero-plain__meta {
   font-size: 24rpx;
-  color: #7e9f98;
+  color: #7e91a8;
 }
 
 .hero-plain__title {
@@ -161,14 +161,14 @@ function closeQrModal() {
   font-size: 50rpx;
   line-height: 1.14;
   font-weight: 700;
-  color: #18392f;
+  color: #20324a;
 }
 
 .hero-plain__desc {
   margin-top: 14rpx;
   font-size: 24rpx;
   line-height: 1.7;
-  color: #8aa29b;
+  color: #8a9cb1;
 }
 
 .history-card {
@@ -178,8 +178,8 @@ function closeQrModal() {
   gap: 20rpx;
   padding: 24rpx 22rpx;
   border-radius: 20rpx;
-  background: #f7fbf9;
-  border: 1rpx solid #e2eee8;
+  background: #f8fbff;
+  border: 1rpx solid #e0ebfa;
 }
 
 .history-main,
@@ -205,24 +205,24 @@ function closeQrModal() {
 }
 
 .history-tag--handoff {
-  background: #fff3e6;
-  color: #d77a2f;
+  background: #edf5ff;
+  color: #1877ff;
 }
 
 .history-tag--consumer {
-  background: #e8f6ef;
-  color: #4f9b76;
+  background: #e8f1ff;
+  color: #3a86f7;
 }
 
 .task-title {
   font-size: 28rpx;
   font-weight: 700;
-  color: #20352d;
+  color: #20324a;
 }
 
 .task-code {
   font-size: 22rpx;
-  color: #91a49e;
+  color: #8ea0b4;
   word-break: break-all;
 }
 
@@ -230,7 +230,7 @@ function closeQrModal() {
   margin-top: 12rpx;
   font-size: 22rpx;
   line-height: 1.7;
-  color: #7b938b;
+  color: #7a8fa6;
 }
 
 .qr-modal-mask {
@@ -272,6 +272,6 @@ function closeQrModal() {
   margin-top: 16rpx;
   font-size: 22rpx;
   line-height: 1.7;
-  color: #7b938b;
+  color: #7a8fa6;
 }
 </style>

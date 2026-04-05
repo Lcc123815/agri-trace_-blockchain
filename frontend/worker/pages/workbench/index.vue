@@ -1,87 +1,128 @@
 <template>
   <view class="page-shell tab-page-shell">
-    <view class="hero-plain">
-      <view class="hero-plain__meta">{{ roleLabel }}</view>
-      <view class="hero-plain__title">{{ displayName }}</view>
-      <view class="hero-plain__desc">扫一扫或输入编号，直接开始处理当前单子。</view>
+    <view class="workbench-profile-card">
+      <view class="workbench-profile-card__main">
+        <view class="workbench-profile-card__avatar-wrap">
+          <image
+            v-if="user?.avatar_url"
+            :src="toAbsoluteUrl(user.avatar_url)"
+            mode="aspectFill"
+            class="workbench-profile-card__avatar"
+          />
+          <view v-else class="workbench-profile-card__avatar workbench-profile-card__avatar--placeholder">
+            {{ displayName.slice(0, 1) || '我' }}
+          </view>
+        </view>
+        <view class="workbench-profile-card__copy">
+          <view class="workbench-profile-card__meta">{{ greetingText }} · {{ roleLabel }}</view>
+          <view class="workbench-profile-card__name">{{ displayName }}</view>
+          <view class="workbench-profile-card__store">{{ companyName }}</view>
+        </view>
+      </view>
+      <view class="workbench-profile-card__summary">
+        <view class="workbench-profile-chip">
+          <text class="workbench-profile-chip__value">{{ assignedTasks.length }}</text>
+          <text class="workbench-profile-chip__label">待处理</text>
+        </view>
+        <view class="workbench-profile-chip">
+          <text class="workbench-profile-chip__value">{{ handoffTasks.length }}</text>
+          <text class="workbench-profile-chip__label">可移交</text>
+        </view>
+        <view class="workbench-profile-chip">
+          <text class="workbench-profile-chip__value">{{ dashboardStatus }}</text>
+          <text class="workbench-profile-chip__label">当前状态</text>
+        </view>
+      </view>
     </view>
 
-    <view class="surface-card actions-card">
-      <view class="section-head">
+    <view class="surface-card menu-panel">
+      <view class="section-head menu-panel__head">
         <view>
-          <view class="section-title">开始处理</view>
-          <view class="section-desc">扫码推进流转，手动输入只做查看和填写。</view>
+          <view class="section-title">常用功能</view>
+          <view class="section-desc">像首页功能宫格一样，先点入口，再处理任务。</view>
+        </view>
+      </view>
+      <view class="menu-grid">
+        <view class="menu-item" @click="scanAndOpen">
+          <view class="menu-item__icon menu-item__icon--scan"></view>
+          <text class="menu-item__label">立即扫码</text>
+        </view>
+        <view class="menu-item" @click="openManualSubmit">
+          <view class="menu-item__icon menu-item__icon--manual"></view>
+          <text class="menu-item__label">手动录入</text>
+        </view>
+        <view class="menu-item" @click="scrollToPending">
+          <view class="menu-item__icon menu-item__icon--task"></view>
+          <text class="menu-item__label">我的任务</text>
+        </view>
+        <view class="menu-item" @click="scrollToHandoff">
+          <view class="menu-item__icon menu-item__icon--handoff"></view>
+          <text class="menu-item__label">移交二维码</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="task-board">
+      <view class="task-board__headline">
+        <view>
+          <view class="section-title">任务看板</view>
+          <view class="section-desc">下面是你现在最该处理的块状任务，点进去就能干活。</view>
         </view>
         <view class="count-chip count-chip--pending">{{ assignedTasks.length }} 待处理</view>
       </view>
-
-      <view class="action-grid">
-        <view class="entry-card entry-card--scan" @click="scanAndOpen">
-          <view class="entry-card__label">扫码</view>
-          <view class="entry-card__title">立即扫码</view>
-          <view class="entry-card__desc">运输、工厂、商店扫码后，订单才会继续往下走。</view>
-        </view>
-        <view class="entry-card" @click="openManualSubmit">
-          <view class="entry-card__label">手动输入</view>
-          <view class="entry-card__title">输入编号</view>
-          <view class="entry-card__desc">码损坏或看不清时用这个，不会自动推进状态。</view>
-        </view>
-      </view>
     </view>
 
-    <view v-if="assignedTasks.length" class="surface-card">
+    <view id="pending-section" v-if="assignedTasks.length" class="surface-card task-section">
       <view class="section-head">
         <view>
           <view class="section-title">待处理任务</view>
-          <view class="section-desc">点进去就能开始填写。</view>
+          <view class="section-desc">按块展示，点哪一块就进哪一单。</view>
         </view>
+        <view class="section-tag section-tag--accent">按优先顺序处理</view>
       </view>
 
-      <view class="list-stack">
+      <view class="task-block-grid">
         <view
           v-for="item in assignedTasks"
           :key="item.id"
-          class="task-card"
+          class="task-block"
           @click="openTask(item.product_code)"
         >
-          <view class="task-main">
-            <view class="task-badge">待处理</view>
-            <view class="task-title">{{ item.product_name }}</view>
-            <view class="task-code">{{ item.product_code }}</view>
-          </view>
-          <view class="task-link">去处理</view>
+          <view class="task-block__badge">待处理</view>
+          <view class="task-block__title">{{ item.product_name }}</view>
+          <view class="task-block__code">{{ item.product_code }}</view>
+          <view class="task-block__tip">{{ roleActionHint }}</view>
+          <view class="task-block__action">去处理</view>
         </view>
       </view>
     </view>
 
-    <view v-else class="surface-card">
+    <view v-else class="surface-card task-section task-section--empty">
       <view class="section-title">当前没有待处理任务</view>
-      <view class="section-desc">如果是运输、工厂、商店，可以直接扫码进入对应订单。</view>
+      <view class="section-desc">如果是运输、工厂、商店，可以直接点上面的功能菜单扫码进入订单。</view>
     </view>
 
-    <view v-if="handoffTasks.length" class="surface-card">
+    <view id="handoff-section" v-if="handoffTasks.length" class="surface-card task-section">
       <view class="section-head">
         <view>
           <view class="section-title">移交二维码</view>
-          <view class="section-desc">已经处理完成的单子，可以直接点开给下一阶段扫码。</view>
+          <view class="section-desc">处理完成后的单子放在这里，点开就能给下一环节扫码。</view>
         </view>
         <view class="section-tag">{{ handoffTasks.length }} 条</view>
       </view>
 
-      <view class="list-stack">
+      <view class="task-block-grid task-block-grid--handoff">
         <view
           v-for="item in handoffTasks"
           :key="`handoff-${item.id || item.product_code}`"
-          class="task-card task-card--handoff"
+          class="task-block task-block--handoff"
           @click="openQrModal(item)"
         >
-          <view class="task-main">
-            <view class="task-badge task-badge--handoff">{{ getHandoffTag(item) }}</view>
-            <view class="task-title">{{ item.product_name }}</view>
-            <view class="task-code">{{ item.product_code }}</view>
-            <view class="task-tip">{{ getHandoffTip(item) }}</view>
-          </view>
-          <view class="task-link">看二维码</view>
+          <view class="task-block__badge task-block__badge--handoff">{{ getHandoffTag(item) }}</view>
+          <view class="task-block__title">{{ item.product_name }}</view>
+          <view class="task-block__code">{{ item.product_code }}</view>
+          <view class="task-block__tip">{{ getHandoffTip(item) }}</view>
+          <view class="task-block__action task-block__action--handoff">看二维码</view>
         </view>
       </view>
     </view>
@@ -124,6 +165,40 @@ const activeRecord = ref(null)
 const role = computed(() => user.value?.role || '')
 const roleLabel = computed(() => ROLE_LABELS[role.value] || '业务角色')
 const displayName = computed(() => user.value?.real_name || user.value?.username || '未登录用户')
+const companyName = computed(() => user.value?.company_name || '还没填写店名/单位')
+const greetingText = computed(() => {
+  const hour = new Date().getHours()
+  if (hour < 6) return '夜深了'
+  if (hour < 9) return '早上好'
+  if (hour < 12) return '上午好'
+  if (hour < 14) return '中午好'
+  if (hour < 18) return '下午好'
+  return '晚上好'
+})
+const roleShortText = computed(() => roleLabel.value.replace('部门', '') || '业务')
+const dashboardStatus = computed(() => (assignedTasks.value.length ? '忙碌' : '空闲'))
+const roleActionText = computed(() => {
+  if (role.value === 'farmer') {
+    return '先录入种植与采收信息，再把交接二维码给运输方扫码。'
+  }
+  if (role.value === 'logistics') {
+    return '扫码接单后补运输记录，完成后把交接二维码传给工厂。'
+  }
+  if (role.value === 'factory') {
+    return '扫码进入当前单据，补充加工环节，再继续移交到商店。'
+  }
+  if (role.value === 'store') {
+    return '优先处理到店商品，补齐销售信息后即可生成消费者查看码。'
+  }
+  return '扫一扫或输入编号，直接开始处理当前单子。'
+})
+const roleActionHint = computed(() => {
+  if (role.value === 'farmer') return '先录信息，再交给运输'
+  if (role.value === 'logistics') return '补运输信息并移交工厂'
+  if (role.value === 'factory') return '补加工信息并移交商店'
+  if (role.value === 'store') return '完成门店信息并生成查看码'
+  return '进入后即可继续处理'
+})
 
 onMounted(async () => {
   const currentUser = getUser()
@@ -189,6 +264,24 @@ function closeQrModal() {
   activeRecord.value = null
 }
 
+function scrollToPending() {
+  try {
+    uni.pageScrollTo({
+      selector: '#pending-section',
+      duration: 220,
+    })
+  } catch (_error) {}
+}
+
+function scrollToHandoff() {
+  try {
+    uni.pageScrollTo({
+      selector: '#handoff-section',
+      duration: 220,
+    })
+  } catch (_error) {}
+}
+
 function getHandoffTag(item) {
   return item?.qr_type === 'consumer' ? '消费者查看码' : '下一阶段交接码'
 }
@@ -237,147 +330,315 @@ async function scanAndOpen() {
 </script>
 
 <style scoped lang="scss">
-.hero-plain {
-  padding: 6rpx 4rpx 10rpx;
+.workbench-profile-card {
+  display: grid;
+  gap: 20rpx;
+  padding: 28rpx 26rpx;
+  border-radius: 32rpx;
+  background: linear-gradient(135deg, #1877ff 0%, #39a8ff 100%);
+  box-shadow: 0 20rpx 40rpx rgba(29, 102, 194, 0.18);
 }
 
-.hero-plain__meta {
-  font-size: 24rpx;
-  color: #7e9f98;
+.workbench-profile-card__main {
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
 }
 
-.hero-plain__title {
-  margin-top: 14rpx;
-  font-size: 50rpx;
-  line-height: 1.14;
+.workbench-profile-card__avatar {
+  width: 96rpx;
+  height: 96rpx;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.workbench-profile-card__avatar--placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  font-size: 36rpx;
   font-weight: 700;
-  color: #18392f;
 }
 
-.hero-plain__desc {
-  margin-top: 14rpx;
+.workbench-profile-card__copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.workbench-profile-card__meta {
+  font-size: 22rpx;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.workbench-profile-card__name {
+  margin-top: 10rpx;
+  font-size: 42rpx;
+  line-height: 1.2;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.workbench-profile-card__store {
+  margin-top: 10rpx;
   font-size: 24rpx;
-  line-height: 1.7;
-  color: #8aa29b;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.86);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.actions-card {
+.workbench-profile-card__summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12rpx;
+}
+
+.workbench-profile-chip {
+  display: grid;
+  gap: 8rpx;
+  padding: 18rpx 12rpx 16rpx;
+  border-radius: 22rpx;
+  background: rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(8rpx);
+}
+
+.workbench-profile-chip__value {
+  display: block;
+  font-size: 34rpx;
+  line-height: 1;
+  font-weight: 700;
+  color: #ffffff;
+  text-align: center;
+}
+
+.workbench-profile-chip__label {
+  display: block;
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 20rpx;
+  text-align: center;
+}
+
+.menu-panel {
   margin-top: 18rpx;
 }
 
-.count-chip {
-  padding: 8rpx 18rpx;
+.menu-panel__head {
+  margin-bottom: 18rpx;
+}
+
+.menu-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12rpx;
+}
+
+.menu-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12rpx;
+  padding: 16rpx 8rpx 10rpx;
+  border-radius: 22rpx;
+  background: linear-gradient(180deg, #ffffff 0%, #f7faff 100%);
+  border: 1rpx solid #e2ebf8;
+}
+
+.menu-item__icon {
+  position: relative;
+  width: 68rpx;
+  height: 68rpx;
   border-radius: 999rpx;
-  background: #edf8f3;
-  color: #67a08f;
+  background: linear-gradient(180deg, #eef6ff 0%, #dcecff 100%);
+}
+
+.menu-item__icon::before,
+.menu-item__icon::after {
+  position: absolute;
+  content: '';
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.menu-item__icon--scan::before {
+  width: 28rpx;
+  height: 28rpx;
+  border: 4rpx solid #1877ff;
+  border-radius: 10rpx;
+}
+
+.menu-item__icon--scan::after {
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 50%;
+  background: #1877ff;
+}
+
+.menu-item__icon--manual::before {
+  width: 28rpx;
+  height: 34rpx;
+  border-radius: 8rpx;
+  border: 4rpx solid #1877ff;
+}
+
+.menu-item__icon--manual::after {
+  width: 16rpx;
+  height: 4rpx;
+  margin-top: 6rpx;
+  background: #1877ff;
+  box-shadow: 0 -10rpx 0 #1877ff, 0 10rpx 0 #1877ff;
+}
+
+.menu-item__icon--task::before {
+  width: 34rpx;
+  height: 26rpx;
+  border-radius: 8rpx;
+  border: 4rpx solid #1877ff;
+}
+
+.menu-item__icon--task::after {
+  width: 18rpx;
+  height: 4rpx;
+  background: #1877ff;
+  box-shadow: 0 -10rpx 0 #1877ff, 0 10rpx 0 #1877ff;
+}
+
+.menu-item__icon--handoff::before {
+  width: 30rpx;
+  height: 30rpx;
+  border: 4rpx solid #1877ff;
+  border-right-color: transparent;
+  border-radius: 50%;
+}
+
+.menu-item__icon--handoff::after {
+  width: 0;
+  height: 0;
+  border-top: 8rpx solid transparent;
+  border-bottom: 8rpx solid transparent;
+  border-left: 12rpx solid #1877ff;
+  margin-left: 14rpx;
+}
+
+.menu-item__label {
+  color: #50657e;
   font-size: 22rpx;
+  line-height: 1.35;
+  text-align: center;
 }
 
 .count-chip--pending {
-  background: #fff3e6;
-  color: #d77a2f;
+  background: #edf5ff;
+  color: #1877ff;
 }
 
-.action-grid {
+.task-board {
+  margin-top: 18rpx;
+  padding: 28rpx;
+  border-radius: 30rpx;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+  border: 1rpx solid #dce8f6;
+  box-shadow: 0 16rpx 36rpx rgba(29, 87, 157, 0.05);
+}
+
+.task-board__headline {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+
+.task-section {
+  margin-top: 18rpx;
+}
+
+.task-section--empty {
+  margin-top: 18rpx;
+}
+
+.task-block-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 18rpx;
   margin-top: 22rpx;
 }
 
-.entry-card {
-  min-height: 176rpx;
-  padding: 24rpx;
-  border-radius: 22rpx;
-  background: linear-gradient(180deg, #f8fcfa 0%, #f1f8f4 100%);
-  border: 1rpx solid #e0eee7;
-}
-
-.entry-card--scan {
-  background: linear-gradient(180deg, #eef9f5 0%, #e5f4ef 100%);
-  border-color: #cbe7dc;
-}
-
-.entry-card__label {
-  font-size: 22rpx;
-  color: #84a69d;
-}
-
-.entry-card__title {
-  margin-top: 12rpx;
-  font-size: 34rpx;
-  font-weight: 700;
-  color: #18372f;
-}
-
-.entry-card__desc {
-  margin-top: 12rpx;
-  font-size: 22rpx;
-  line-height: 1.7;
-  color: #7f9790;
-}
-
-.task-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20rpx;
-  padding: 24rpx 22rpx;
-  border-radius: 20rpx;
-  background: #f7fbf9;
-  border: 1rpx solid #e2eee8;
-}
-
-.task-card--handoff {
-  align-items: flex-start;
-}
-
-.task-main {
+.task-block {
   display: flex;
   flex-direction: column;
-  gap: 10rpx;
+  align-items: flex-start;
+  min-height: 210rpx;
+  padding: 24rpx;
+  border-radius: 28rpx;
+  background: linear-gradient(180deg, #ffffff 0%, #f7faff 100%);
+  border: 1rpx solid #dde8f7;
+  box-shadow: 0 12rpx 28rpx rgba(29, 87, 157, 0.05);
 }
 
+.task-block--handoff {
+  background: linear-gradient(180deg, #f6faff 0%, #eef5ff 100%);
+}
+
+.task-block__badge,
 .task-badge {
   display: inline-flex;
   align-items: center;
   width: fit-content;
-  padding: 6rpx 14rpx;
+  padding: 8rpx 16rpx;
   border-radius: 999rpx;
-  background: #fff2e2;
-  color: #d97b2f;
+  background: #edf5ff;
+  color: #1877ff;
   font-size: 20rpx;
   font-weight: 700;
 }
 
+.task-block__badge--handoff,
 .task-badge--handoff {
-  background: #e8f6ef;
-  color: #4f9b76;
+  background: #e8f1ff;
+  color: #3a86f7;
 }
 
+.task-block__title,
 .task-title {
-  font-size: 28rpx;
+  margin-top: 16rpx;
+  font-size: 30rpx;
   font-weight: 700;
-  color: #20352d;
+  color: #20324a;
 }
 
+.task-block__code,
 .task-code {
+  margin-top: 12rpx;
   font-size: 22rpx;
-  color: #91a49e;
+  color: #7e90a6;
   word-break: break-all;
 }
 
+.task-block__tip,
 .task-tip {
-  margin-top: 4rpx;
+  margin-top: 12rpx;
   font-size: 22rpx;
   line-height: 1.7;
-  color: #7f9790;
+  color: #70849d;
 }
 
+.task-block__action,
 .task-link {
+  margin-top: auto;
+  padding: 10rpx 18rpx;
+  border-radius: 999rpx;
+  background: #edf5ff;
   font-size: 24rpx;
   font-weight: 600;
-  color: #2c8f70;
+  color: #1877ff;
+}
+
+.task-block__action--handoff {
+  padding: 10rpx 18rpx;
+  border-radius: 999rpx;
+  background: #e2efff;
 }
 
 .qr-modal-mask {
@@ -395,8 +656,8 @@ async function scanAndOpen() {
   width: 100%;
   max-width: 620rpx;
   padding: 28rpx 24rpx;
-  border-radius: 28rpx;
-  background: #fcfefd;
+  border-radius: 32rpx;
+  background: linear-gradient(180deg, #ffffff 0%, #f9fbff 100%);
 }
 
 .qr-modal__head {
@@ -419,11 +680,64 @@ async function scanAndOpen() {
   margin-top: 16rpx;
   font-size: 22rpx;
   line-height: 1.7;
-  color: #7b938b;
+  color: #7a8fa6;
+}
+
+.section-tag--accent {
+  background: #edf5ff;
+  color: #1877ff;
 }
 
 @media (max-width: 560px) {
-  .action-grid {
+  .task-block-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .workbench-profile-card__summary {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12rpx;
+  }
+
+  .workbench-profile-chip {
+    padding: 16rpx 14rpx 14rpx;
+    border-radius: 20rpx;
+  }
+
+  .workbench-profile-chip__value {
+    font-size: 30rpx;
+  }
+
+  .workbench-profile-chip__label {
+    font-size: 18rpx;
+  }
+
+  .menu-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10rpx;
+  }
+
+  .menu-item {
+    padding-left: 4rpx;
+    padding-right: 4rpx;
+  }
+
+  .menu-item__label {
+    font-size: 20rpx;
+  }
+
+  .task-board__headline,
+  .section-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .count-chip--pending {
+    margin-top: 8rpx;
+  }
+}
+
+@media (max-width: 380px) {
+  .menu-grid {
     grid-template-columns: 1fr;
   }
 }
