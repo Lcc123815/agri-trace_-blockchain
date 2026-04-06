@@ -1,6 +1,7 @@
 """
 新版溯源系统数据模型 - 链式二维码流程
 """
+
 import os
 from pathlib import Path
 from datetime import datetime
@@ -37,7 +38,9 @@ else:
 
 engine = create_engine(
     SQLALCHEMY_DATABASE_URL,
-    connect_args={"check_same_thread": False} if SQLALCHEMY_DATABASE_URL.startswith("sqlite") else {},
+    connect_args={"check_same_thread": False}
+    if SQLALCHEMY_DATABASE_URL.startswith("sqlite")
+    else {},
 )
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
@@ -46,6 +49,7 @@ Base = declarative_base()
 
 class UserRole(str, Enum):
     """用户角色"""
+
     SUPER_ADMIN = "super_admin"
     ADMIN = "admin"
     FARMER = "farmer"
@@ -57,6 +61,7 @@ class UserRole(str, Enum):
 
 class StageType(str, Enum):
     """溯源环节类型"""
+
     ADMIN_CREATE = "admin_create"  # 管理员创建
     FARMER = "farmer"  # 农户填写
     LOGISTICS = "logistics"  # 运输方填写
@@ -66,6 +71,7 @@ class StageType(str, Enum):
 
 class ProductStatus(str, Enum):
     """商品状态"""
+
     CREATED = "created"  # 已创建，等待农户
     FARMER_FILLED = "farmer_filled"  # 农户已填写，等待运输扫描
     FARMER_DONE = "farmer_done"  # 运输已扫描农户二维码
@@ -79,6 +85,7 @@ class ProductStatus(str, Enum):
 
 class ReviewStatus(str, Enum):
     """审核状态"""
+
     PENDING = "pending"
     APPROVED = "approved"
     REJECTED = "rejected"
@@ -86,6 +93,7 @@ class ReviewStatus(str, Enum):
 
 class InviteStatus(str, Enum):
     """邀请状态"""
+
     ACTIVE = "active"
     USED = "used"
     EXPIRED = "expired"
@@ -93,6 +101,7 @@ class InviteStatus(str, Enum):
 
 class User(Base):
     """用户表"""
+
     __tablename__ = "users"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -106,74 +115,92 @@ class User(Base):
     is_active = Column(Boolean, default=True, nullable=False)
     qualification_docs = Column(Text, nullable=True)  # JSON
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    updated_at = Column(
+        DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False
+    )
 
 
 class Product(Base):
     """商品模板（管理员创建）"""
+
     __tablename__ = "products_v2"
 
     id = Column(Integer, primary_key=True, index=True)
-    product_code = Column(String(64), unique=True, index=True, nullable=False)  # 商品唯一编号
+    product_code = Column(
+        String(64), unique=True, index=True, nullable=False
+    )  # 商品唯一编号
     product_name = Column(String(255), nullable=False)  # 商品名称
     category = Column(String(64), nullable=True)  # 类别
     template_images = Column(Text, nullable=True)  # JSON: 预设图片列表
     description = Column(Text, nullable=True)  # 描述
-    
+
     # 状态管理
-    current_status = Column(SAEnum(ProductStatus), default=ProductStatus.CREATED, nullable=False)
-    
+    current_status = Column(
+        SAEnum(ProductStatus), default=ProductStatus.CREATED, nullable=False
+    )
+
     # 下发管理
-    assigned_farmer_id = Column(Integer, ForeignKey("users.id"), nullable=True)  # 下发给的农户
+    assigned_farmer_id = Column(
+        Integer, ForeignKey("users.id"), nullable=True
+    )  # 下发给的农户
     assigned_at = Column(DateTime, nullable=True)  # 下发时间
-    
+
     # 创建信息
     created_by = Column(Integer, ForeignKey("users.id"), nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
-    
+    updated_at = Column(
+        DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False
+    )
+
     # 当前二维码路径
     current_qr_code = Column(String(255), nullable=True)
     scan_count = Column(Integer, default=0, nullable=False)
     trace_view_count = Column(Integer, default=0, nullable=False)
-    
+
     # 关系
     creator = relationship("User", foreign_keys=[created_by])
     assigned_farmer = relationship("User", foreign_keys=[assigned_farmer_id])
-    stages = relationship("TraceStage", back_populates="product", order_by="TraceStage.created_at")
+    stages = relationship(
+        "TraceStage", back_populates="product", order_by="TraceStage.created_at"
+    )
 
 
 class TraceStage(Base):
     """溯源环节记录"""
+
     __tablename__ = "trace_stages"
 
     id = Column(Integer, primary_key=True, index=True)
-    product_code = Column(String(64), ForeignKey("products_v2.product_code"), nullable=False, index=True)
-    
+    product_code = Column(
+        String(64), ForeignKey("products_v2.product_code"), nullable=False, index=True
+    )
+
     # 环节信息
     stage_type = Column(SAEnum(StageType), nullable=False)
-    stage_order = Column(Integer, nullable=False)  # 环节顺序：0=创建, 1=农户, 2=运输, 3=工厂, 4=商店
-    
+    stage_order = Column(
+        Integer, nullable=False
+    )  # 环节顺序：0=创建, 1=农户, 2=运输, 3=工厂, 4=商店
+
     # 操作人信息
     operator_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     operator_name = Column(String(64), nullable=False)
     operator_company = Column(String(128), nullable=True)
     operator_phone = Column(String(32), nullable=True)
-    
+
     # 环节数据
     stage_data = Column(Text, nullable=False)  # JSON: 该环节填写的具体数据
     images = Column(Text, nullable=True)  # JSON: 上传的图片列表
-    
+
     # 区块链
     block_hash = Column(String(64), nullable=True)
     is_on_chain = Column(Boolean, default=False, nullable=False)
-    
+
     # 生成的下一环节二维码
     next_qr_code = Column(String(255), nullable=True)
-    
+
     # 时间戳
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    
+
     # 关系
     product = relationship("Product", back_populates="stages")
     operator = relationship("User", foreign_keys=[operator_id])
@@ -181,6 +208,7 @@ class TraceStage(Base):
 
 class BlockchainBlock(Base):
     """区块链区块"""
+
     __tablename__ = "blockchain_blocks_v2"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -190,7 +218,7 @@ class BlockchainBlock(Base):
     previous_hash = Column(String(64), nullable=False)
     hash = Column(String(64), unique=True, nullable=False, index=True)
     nonce = Column(Integer, default=0)
-    
+
     # 关联信息
     product_code = Column(String(64), nullable=False, index=True)
     stage_type = Column(String(32), nullable=False)
@@ -198,6 +226,7 @@ class BlockchainBlock(Base):
 
 class OperationLog(Base):
     """操作日志"""
+
     __tablename__ = "operation_logs_v2"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -216,6 +245,7 @@ class OperationLog(Base):
 
 class SystemSetting(Base):
     """系统基础配置"""
+
     __tablename__ = "system_settings"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -230,14 +260,21 @@ class SystemSetting(Base):
     service_model_base_url = Column(String(255), nullable=True)
     service_model_api_key = Column(String(255), nullable=True)
     service_knowledge_base = Column(Text, nullable=True)
+    # 飞书 Webhook 配置
+    feishu_webhook_url = Column(String(512), nullable=True)
+    feishu_webhook_secret = Column(String(128), nullable=True)
+    feishu_push_enabled = Column(Boolean, default=False)
     updated_by = Column(Integer, ForeignKey("users.id"), nullable=True)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    updated_at = Column(
+        DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False
+    )
 
     updater = relationship("User", foreign_keys=[updated_by])
 
 
 class UserProfileChangeRequest(Base):
     """用户资料修改申请"""
+
     __tablename__ = "user_profile_change_requests"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -247,7 +284,9 @@ class UserProfileChangeRequest(Base):
     company_name = Column(String(128), nullable=True)
     contact_phone = Column(String(32), nullable=True)
     reason = Column(Text, nullable=True)
-    status = Column(SAEnum(ReviewStatus), default=ReviewStatus.PENDING, nullable=False, index=True)
+    status = Column(
+        SAEnum(ReviewStatus), default=ReviewStatus.PENDING, nullable=False, index=True
+    )
     review_comment = Column(Text, nullable=True)
     reviewed_by = Column(Integer, ForeignKey("users.id"), nullable=True)
     reviewed_at = Column(DateTime, nullable=True)
@@ -259,6 +298,7 @@ class UserProfileChangeRequest(Base):
 
 class OnboardingInvite(Base):
     """入驻邀请链接"""
+
     __tablename__ = "onboarding_invites"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -266,7 +306,9 @@ class OnboardingInvite(Base):
     role = Column(SAEnum(UserRole), nullable=False)
     department_name = Column(String(128), nullable=False)
     note = Column(Text, nullable=True)
-    status = Column(SAEnum(InviteStatus), default=InviteStatus.ACTIVE, nullable=False, index=True)
+    status = Column(
+        SAEnum(InviteStatus), default=InviteStatus.ACTIVE, nullable=False, index=True
+    )
     expires_at = Column(DateTime, nullable=True)
     created_by = Column(Integer, ForeignKey("users.id"), nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
@@ -276,10 +318,13 @@ class OnboardingInvite(Base):
 
 class OnboardingApplication(Base):
     """通过邀请链接提交的入驻申请"""
+
     __tablename__ = "onboarding_applications"
 
     id = Column(Integer, primary_key=True, index=True)
-    invite_id = Column(Integer, ForeignKey("onboarding_invites.id"), nullable=False, index=True)
+    invite_id = Column(
+        Integer, ForeignKey("onboarding_invites.id"), nullable=False, index=True
+    )
     username = Column(String(64), nullable=False, unique=True, index=True)
     password_hash = Column(String(255), nullable=False)
     real_name = Column(String(64), nullable=False)
@@ -287,7 +332,9 @@ class OnboardingApplication(Base):
     company_name = Column(String(128), nullable=False)
     contact_phone = Column(String(32), nullable=False)
     qualification_docs = Column(Text, nullable=True)
-    status = Column(SAEnum(ReviewStatus), default=ReviewStatus.PENDING, nullable=False, index=True)
+    status = Column(
+        SAEnum(ReviewStatus), default=ReviewStatus.PENDING, nullable=False, index=True
+    )
     review_comment = Column(Text, nullable=True)
     reviewed_by = Column(Integer, ForeignKey("users.id"), nullable=True)
     reviewed_at = Column(DateTime, nullable=True)
@@ -300,6 +347,7 @@ class OnboardingApplication(Base):
 def get_db():
     """获取数据库会话"""
     from sqlalchemy.orm import Session
+
     db: Session = SessionLocal()
     try:
         yield db

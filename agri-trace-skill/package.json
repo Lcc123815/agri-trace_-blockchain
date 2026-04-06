@@ -1,0 +1,23 @@
+{
+  "name": "agri-trace-skill",
+  "version": "1.0.0",
+  "description": "农产品区块链溯源系统skill",
+  "main": "scripts/api.ts",
+  "scripts": {
+    "client": "npx ts-node scripts/client.ts"
+  },
+  "keywords": [
+    "blockchain",
+    "traceability",
+    "agriculture",
+    "supply-chain"
+  ],
+  "author": "XFANYO",
+  "dependencies": {
+    "z-ai-web-dev-sdk": "latest"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "typescript": "^5.0.0"
+  }
+}
