@@ -19,6 +19,7 @@ dependencies = [
     "python-dotenv==1.0.0",
     "langchain>=1.2.15",
     "langchain-core>=1.2.26",
+    "lark-oapi>=1.5.3",
 ]
 
 [tool.uv]

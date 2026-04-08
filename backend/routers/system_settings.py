@@ -81,6 +81,10 @@ class FeishuSettingOut(BaseModel):
     feishu_webhook_url: Optional[str] = None
     feishu_webhook_secret: Optional[str] = None
     feishu_push_enabled: bool = False
+    # 飞书渠道配置
+    feishu_app_id: Optional[str] = None
+    feishu_app_secret: Optional[str] = None
+    feishu_channel_enabled: bool = False
     updated_at: Optional[datetime] = None
 
 
@@ -88,6 +92,10 @@ class FeishuSettingUpdate(BaseModel):
     feishu_webhook_url: Optional[str] = None
     feishu_webhook_secret: Optional[str] = None
     feishu_push_enabled: Optional[bool] = False
+    # 飞书渠道配置
+    feishu_app_id: Optional[str] = None
+    feishu_app_secret: Optional[str] = None
+    feishu_channel_enabled: Optional[bool] = False
 
 
 class ServiceChatTestIn(BaseModel):
@@ -140,7 +148,8 @@ def _get_or_create_ai_setting(db: Session) -> AISetting:
     setting = db.query(AISetting).order_by(AISetting.id.asc()).first()
     if not setting:
         setting = AISetting(
-            service_model_name=legacy.service_model_name or "aiQwen/Qwen3-VL-235B-A22B-Thinking",
+            service_model_name=legacy.service_model_name
+            or "aiQwen/Qwen3-VL-235B-A22B-Thinking",
             service_model_provider=legacy.service_model_provider or "Qwen",
             service_model_base_url=legacy.service_model_base_url,
             service_model_api_key=legacy.service_model_api_key,
@@ -177,6 +186,7 @@ def _get_or_create_ai_setting(db: Session) -> AISetting:
 
 
 def _get_or_create_feishu_setting(db: Session) -> FeishuSetting:
+    """获取或创建飞书 Webhook 配置"""
     legacy = _get_or_create_setting(db)
     setting = db.query(FeishuSetting).order_by(FeishuSetting.id.asc()).first()
     if not setting:
@@ -228,12 +238,18 @@ def _build_runtime_setting(db: Session):
     )
 
 
-def _build_product_context(db: Session, product_id: Optional[int], product_code: Optional[str]) -> str:
+def _build_product_context(
+    db: Session, product_id: Optional[int], product_code: Optional[str]
+) -> str:
     product = None
     if product_id:
         product = db.query(Product).filter(Product.id == product_id).first()
     if not product and product_code:
-        product = db.query(Product).filter(Product.product_code == product_code.strip()).first()
+        product = (
+            db.query(Product)
+            .filter(Product.product_code == product_code.strip())
+            .first()
+        )
     if not product:
         return ""
 
@@ -243,23 +259,6 @@ def _build_product_context(db: Session, product_id: Optional[int], product_code:
         .order_by(TraceStage.stage_order.asc(), TraceStage.created_at.asc())
         .all()
     )
-
-
-def _get_qrcode_dir() -> Path:
-    backend_dir = Path(__file__).resolve().parents[1]
-    qrcode_dir = backend_dir / "qrcodes"
-    qrcode_dir.mkdir(parents=True, exist_ok=True)
-    return qrcode_dir
-
-
-def _stage_qr_tasks(product_code: str, base_url: str | None) -> list[tuple[str, str]]:
-    return [
-        (f"{product_code}_farmer.png", build_stage_qr_url(product_code, "farmer", base_url=base_url)),
-        (f"{product_code}_logistics.png", build_stage_qr_url(product_code, "logistics", base_url=base_url)),
-        (f"{product_code}_factory.png", build_stage_qr_url(product_code, "factory", base_url=base_url)),
-        (f"{product_code}_store.png", build_stage_qr_url(product_code, "store", base_url=base_url)),
-        (f"{product_code}_consumer.png", build_consumer_trace_url(product_code, base_url=base_url)),
-    ]
 
     stage_lines = []
     for stage in stages:
@@ -293,6 +292,38 @@ def _stage_qr_tasks(product_code: str, base_url: str | None) -> list[tuple[str, 
     )
 
 
+def _get_qrcode_dir() -> Path:
+    backend_dir = Path(__file__).resolve().parents[1]
+    qrcode_dir = backend_dir / "qrcodes"
+    qrcode_dir.mkdir(parents=True, exist_ok=True)
+    return qrcode_dir
+
+
+def _stage_qr_tasks(product_code: str, base_url: str | None) -> list[tuple[str, str]]:
+    return [
+        (
+            f"{product_code}_farmer.png",
+            build_stage_qr_url(product_code, "farmer", base_url=base_url),
+        ),
+        (
+            f"{product_code}_logistics.png",
+            build_stage_qr_url(product_code, "logistics", base_url=base_url),
+        ),
+        (
+            f"{product_code}_factory.png",
+            build_stage_qr_url(product_code, "factory", base_url=base_url),
+        ),
+        (
+            f"{product_code}_store.png",
+            build_stage_qr_url(product_code, "store", base_url=base_url),
+        ),
+        (
+            f"{product_code}_consumer.png",
+            build_consumer_trace_url(product_code, base_url=base_url),
+        ),
+    ]
+
+
 # ========== 基础系统配置 ==========
 
 
@@ -302,7 +333,9 @@ def get_public_system_setting(db: Session = Depends(get_db)):
 
 
 @router.get("", response_model=SystemSettingOut)
-def get_system_setting(db: Session = Depends(get_db), current_admin: User = Depends(get_current_admin)):
+def get_system_setting(
+    db: Session = Depends(get_db), current_admin: User = Depends(get_current_admin)
+):
     _ = current_admin
     return _get_or_create_setting(db)
 
@@ -377,7 +410,9 @@ def rebuild_all_qrcodes(
 
     for product in products:
         for filename, qr_url in _stage_qr_tasks(product.product_code, base_url):
-            save_qrcode_png(qr_url, qrcode_dir / filename, size=10, logo_path=qr_logo_url)
+            save_qrcode_png(
+                qr_url, qrcode_dir / filename, size=10, logo_path=qr_logo_url
+            )
             file_count += 1
 
     return QRCodeRebuildResponse(
@@ -392,7 +427,9 @@ def rebuild_all_qrcodes(
 
 
 @router.get("/ai-config", response_model=AISettingOut)
-def get_ai_setting(db: Session = Depends(get_db), current_admin: User = Depends(get_current_admin)):
+def get_ai_setting(
+    db: Session = Depends(get_db), current_admin: User = Depends(get_current_admin)
+):
     _ = current_admin
     return _get_or_create_ai_setting(db)
 
@@ -408,13 +445,21 @@ def update_ai_setting(
     if "service_model_name" in fields:
         setting.service_model_name = (payload.service_model_name or "").strip() or None
     if "service_model_provider" in fields:
-        setting.service_model_provider = (payload.service_model_provider or "").strip() or None
+        setting.service_model_provider = (
+            payload.service_model_provider or ""
+        ).strip() or None
     if "service_model_base_url" in fields:
-        setting.service_model_base_url = (payload.service_model_base_url or "").strip() or None
+        setting.service_model_base_url = (
+            payload.service_model_base_url or ""
+        ).strip() or None
     if "service_model_api_key" in fields:
-        setting.service_model_api_key = (payload.service_model_api_key or "").strip() or None
+        setting.service_model_api_key = (
+            payload.service_model_api_key or ""
+        ).strip() or None
     if "service_knowledge_base" in fields:
-        setting.service_knowledge_base = (payload.service_knowledge_base or "").strip() or None
+        setting.service_knowledge_base = (
+            payload.service_knowledge_base or ""
+        ).strip() or None
     setting.updated_by = current_admin.id
 
     db.add(setting)
@@ -431,12 +476,16 @@ def test_service_chat(
 ):
     _ = current_admin
     setting = _build_runtime_setting(db)
-    product_context = _build_product_context(db, payload.product_id, payload.product_code)
+    product_context = _build_product_context(
+        db, payload.product_id, payload.product_code
+    )
     user_message = payload.message.strip()
     if product_context:
         user_message = f"{product_context}\n用户问题：{user_message}"
 
-    result = run_agent(db=db, setting=setting, user_message=user_message, chat_history=payload.history)
+    result = run_agent(
+        db=db, setting=setting, user_message=user_message, chat_history=payload.history
+    )
     return AgentChatResponse(
         model=setting.service_model_name,
         reply=result.get("reply", ""),
@@ -448,12 +497,16 @@ def test_service_chat(
 @router.post("/public-chat", response_model=AgentChatResponse)
 def public_service_chat(payload: ServiceChatTestIn, db: Session = Depends(get_db)):
     setting = _build_runtime_setting(db)
-    product_context = _build_product_context(db, payload.product_id, payload.product_code)
+    product_context = _build_product_context(
+        db, payload.product_id, payload.product_code
+    )
     user_message = payload.message.strip()
     if product_context:
         user_message = f"{product_context}\n用户问题：{user_message}"
 
-    result = run_agent(db=db, setting=setting, user_message=user_message, chat_history=payload.history)
+    result = run_agent(
+        db=db, setting=setting, user_message=user_message, chat_history=payload.history
+    )
     return AgentChatResponse(
         model=setting.service_model_name,
         reply=result.get("reply", ""),
@@ -466,7 +519,9 @@ def public_service_chat(payload: ServiceChatTestIn, db: Session = Depends(get_db
 
 
 @router.get("/feishu-config", response_model=FeishuSettingOut)
-def get_feishu_setting(db: Session = Depends(get_db), current_admin: User = Depends(get_current_admin)):
+def get_feishu_setting(
+    db: Session = Depends(get_db), current_admin: User = Depends(get_current_admin)
+):
     _ = current_admin
     setting = _get_or_create_feishu_setting(db)
     return FeishuSettingOut(
@@ -501,14 +556,20 @@ def update_feishu_setting(
 
 
 @router.post("/feishu/push-stats", response_model=FeishuPushResponse)
-def push_stats_to_feishu(db: Session = Depends(get_db), current_admin: User = Depends(get_current_admin)):
+def push_stats_to_feishu(
+    db: Session = Depends(get_db), current_admin: User = Depends(get_current_admin)
+):
     _ = current_admin
     setting = _get_or_create_feishu_setting(db)
     if not setting.webhook_url:
-        return FeishuPushResponse(success=False, message="未配置飞书 Webhook 地址，请先在系统设置中配置")
+        return FeishuPushResponse(
+            success=False, message="未配置飞书 Webhook 地址，请先在系统设置中配置"
+        )
 
     try:
-        service = FeishuWebhookService(webhook_url=setting.webhook_url, secret=setting.webhook_secret)
+        service = FeishuWebhookService(
+            webhook_url=setting.webhook_url, secret=setting.webhook_secret
+        )
         result = service.send_stats_report(db)
         return FeishuPushResponse(success=True, message="推送成功", data=result)
     except FeishuWebhookError as e:
@@ -518,20 +579,184 @@ def push_stats_to_feishu(db: Session = Depends(get_db), current_admin: User = De
 
 
 @router.post("/feishu/test", response_model=FeishuPushResponse)
-def test_feishu_webhook(db: Session = Depends(get_db), current_admin: User = Depends(get_current_admin)):
+def test_feishu_webhook(
+    db: Session = Depends(get_db), current_admin: User = Depends(get_current_admin)
+):
     setting = _get_or_create_feishu_setting(db)
     if not setting.webhook_url:
         return FeishuPushResponse(success=False, message="未配置飞书 Webhook 地址")
 
     try:
-        service = FeishuWebhookService(webhook_url=setting.webhook_url, secret=setting.webhook_secret)
+        service = FeishuWebhookService(
+            webhook_url=setting.webhook_url, secret=setting.webhook_secret
+        )
         result = service.send_text(
             f"【测试消息】农产品溯源平台 Webhook 配置测试成功！\n"
             f"测试时间: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n"
             f"测试人: {current_admin.real_name or current_admin.username}"
         )
-        return FeishuPushResponse(success=True, message="测试消息发送成功，请检查飞书群是否收到消息", data=result)
+        return FeishuPushResponse(
+            success=True,
+            message="测试消息发送成功，请检查飞书群是否收到消息",
+            data=result,
+        )
     except FeishuWebhookError as e:
         return FeishuPushResponse(success=False, message=f"发送失败: {str(e)}")
     except Exception as e:
         return FeishuPushResponse(success=False, message=f"发送异常: {str(e)}")
+
+
+# ========== 飞书渠道配置 ==========
+
+
+class FeishuChannelOut(BaseModel):
+    """飞书渠道配置输出"""
+
+    feishu_app_id: Optional[str] = None
+    feishu_app_secret: Optional[str] = None
+    feishu_channel_enabled: bool = False
+    updated_at: Optional[datetime] = None
+
+
+class FeishuChannelUpdate(BaseModel):
+    """飞书渠道配置更新"""
+
+    feishu_app_id: Optional[str] = None
+    feishu_app_secret: Optional[str] = None
+    feishu_channel_enabled: Optional[bool] = False
+
+
+@router.get("/feishu-channel", response_model=FeishuChannelOut)
+def get_feishu_channel(
+    db: Session = Depends(get_db), current_admin: User = Depends(get_current_admin)
+):
+    """获取飞书渠道配置"""
+    _ = current_admin
+    setting = _get_or_create_setting(db)
+    return FeishuChannelOut(
+        feishu_app_id=setting.feishu_app_id,
+        feishu_app_secret=setting.feishu_app_secret,
+        feishu_channel_enabled=bool(setting.feishu_channel_enabled),
+        updated_at=setting.updated_at,
+    )
+
+
+@router.put("/feishu-channel", response_model=FeishuChannelOut)
+def update_feishu_channel(
+    payload: FeishuChannelUpdate,
+    db: Session = Depends(get_db),
+    current_admin: User = Depends(get_current_admin),
+):
+    """更新飞书渠道配置"""
+    setting = _get_or_create_setting(db)
+
+    if payload.feishu_app_id is not None:
+        setting.feishu_app_id = payload.feishu_app_id.strip() or None
+    if payload.feishu_app_secret is not None:
+        setting.feishu_app_secret = payload.feishu_app_secret.strip() or None
+    if payload.feishu_channel_enabled is not None:
+        setting.feishu_channel_enabled = payload.feishu_channel_enabled
+
+    setting.updated_by = current_admin.id
+
+    db.add(setting)
+    db.commit()
+    db.refresh(setting)
+
+    return FeishuChannelOut(
+        feishu_app_id=setting.feishu_app_id,
+        feishu_app_secret=setting.feishu_app_secret,
+        feishu_channel_enabled=bool(setting.feishu_channel_enabled),
+        updated_at=setting.updated_at,
+    )
+
+
+@router.post("/feishu-channel/test", response_model=FeishuPushResponse)
+def test_feishu_channel(
+    db: Session = Depends(get_db), current_admin: User = Depends(get_current_admin)
+):
+    """测试飞书渠道连接"""
+    setting = _get_or_create_setting(db)
+
+    if not setting.feishu_app_id or not setting.feishu_app_secret:
+        return FeishuPushResponse(success=False, message="未配置飞书应用 ID 或密钥")
+
+    try:
+        import requests
+
+        # 获取 access_token
+        url = "https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal/"
+        resp = requests.post(
+            url,
+            json={
+                "app_id": setting.feishu_app_id,
+                "app_secret": setting.feishu_app_secret,
+            },
+            timeout=10,
+        )
+        result = resp.json()
+
+        if result.get("code", 0) == 0 and result.get("tenant_access_token"):
+            return FeishuPushResponse(
+                success=True, message="飞书渠道配置验证成功，连接正常"
+            )
+        else:
+            return FeishuPushResponse(
+                success=False, message=f"验证失败: {result.get('msg', '未知错误')}"
+            )
+    except Exception as e:
+        return FeishuPushResponse(success=False, message=f"连接异常: {str(e)}")
+
+
+class FeishuChatListResponse(BaseModel):
+    """飞书群聊列表响应"""
+
+    success: bool
+    message: str
+    chats: Optional[List[dict]] = None
+
+
+@router.get("/feishu-channel/chats", response_model=FeishuChatListResponse)
+def get_feishu_chats(
+    db: Session = Depends(get_db), current_admin: User = Depends(get_current_admin)
+):
+    """获取飞书机器人所在的群聊列表"""
+    setting = _get_or_create_setting(db)
+
+    if not setting.feishu_app_id or not setting.feishu_app_secret:
+        return FeishuChatListResponse(
+            success=False, message="未配置飞书应用 ID 或密钥", chats=None
+        )
+
+    try:
+        import asyncio
+
+        from backend.channel.feishu_channel import FeishuChannel
+
+        # 创建渠道实例
+        channel = FeishuChannel(
+            {
+                "app_id": setting.feishu_app_id,
+                "app_secret": setting.feishu_app_secret,
+            }
+        )
+
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        try:
+            chats = loop.run_until_complete(channel.get_chat_list())
+        finally:
+            loop.close()
+
+        return FeishuChatListResponse(
+            success=True, message=f"获取到 {len(chats)} 个群聊", chats=chats
+        )
+
+    except ImportError as e:
+        return FeishuChatListResponse(
+            success=False, message=f"飞书 SDK 未安装: {str(e)}", chats=None
+        )
+    except Exception as e:
+        return FeishuChatListResponse(
+            success=False, message=f"获取群列表异常: {str(e)}", chats=None
+        )

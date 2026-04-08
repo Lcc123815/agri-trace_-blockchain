@@ -265,14 +265,16 @@ class SystemSetting(Base):
     feishu_webhook_url = Column(String(512), nullable=True)
     feishu_webhook_secret = Column(String(128), nullable=True)
     feishu_push_enabled = Column(Boolean, default=False)
+    # 飞书渠道配置
+    feishu_app_id = Column(String(128), nullable=True)
+    feishu_app_secret = Column(String(256), nullable=True)
+    feishu_channel_enabled = Column(Boolean, default=False)
     updated_by = Column(Integer, ForeignKey("users.id"), nullable=True)
     updated_at = Column(
         DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False
     )
 
     updater = relationship("User", foreign_keys=[updated_by])
-
-
 
 
 class AISetting(Base):
@@ -287,7 +289,9 @@ class AISetting(Base):
     service_model_api_key = Column(String(255), nullable=True)
     service_knowledge_base = Column(Text, nullable=True)
     updated_by = Column(Integer, ForeignKey("users.id"), nullable=True)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    updated_at = Column(
+        DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False
+    )
 
     updater = relationship("User", foreign_keys=[updated_by])
 
@@ -302,9 +306,12 @@ class FeishuSetting(Base):
     webhook_secret = Column(String(128), nullable=True)
     push_enabled = Column(Boolean, default=False, nullable=False)
     updated_by = Column(Integer, ForeignKey("users.id"), nullable=True)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    updated_at = Column(
+        DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False
+    )
 
     updater = relationship("User", foreign_keys=[updated_by])
+
 
 class UserProfileChangeRequest(Base):
     """用户资料修改申请"""

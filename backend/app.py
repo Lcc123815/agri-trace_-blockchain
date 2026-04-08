@@ -1,6 +1,7 @@
 """
 新版溯源系统主应用 - 链式二维码流程
 """
+
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse, Response, RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
@@ -9,8 +10,29 @@ from pathlib import Path
 from sqlalchemy import inspect, text
 from passlib.context import CryptContext
 
-from backend.models import AISetting, Base, FeishuSetting, SessionLocal, User, UserRole, engine
-from backend.routers import auth, product_admin, trace, user_admin, logs, farmer, logistics, factory, store, approval, system_settings, blockchain_admin
+from backend.models import (
+    AISetting,
+    Base,
+    FeishuSetting,
+    SessionLocal,
+    User,
+    UserRole,
+    engine,
+)
+from backend.routers import (
+    auth,
+    product_admin,
+    trace,
+    user_admin,
+    logs,
+    farmer,
+    logistics,
+    factory,
+    store,
+    approval,
+    system_settings,
+    blockchain_admin,
+)
 
 
 # 创建数据库表
@@ -26,33 +48,45 @@ def ensure_schema_updates():
     """
     inspector = inspect(engine)
     column_updates = {
-      "users": [("avatar_url", "VARCHAR(255)")],
-      "user_profile_change_requests": [("avatar_url", "VARCHAR(255)")],
-      "onboarding_applications": [("avatar_url", "VARCHAR(255)")],
-      "products_v2": [("scan_count", "INTEGER NOT NULL DEFAULT 0"), ("trace_view_count", "INTEGER NOT NULL DEFAULT 0")],
-      "system_settings": [
-          ("system_logo_url", "VARCHAR(255)"),
-          ("qr_logo_url", "VARCHAR(255)"),
-          ("service_model_name", "VARCHAR(128)"),
-          ("service_model_provider", "VARCHAR(64)"),
-          ("service_model_base_url", "VARCHAR(255)"),
-          ("service_model_api_key", "VARCHAR(255)"),
-          ("service_knowledge_base", "TEXT"),
-          ("feishu_webhook_url", "VARCHAR(512)"),
-          ("feishu_webhook_secret", "VARCHAR(128)"),
-          ("feishu_push_enabled", "BOOLEAN NOT NULL DEFAULT 0"),
-      ],
+        "users": [("avatar_url", "VARCHAR(255)")],
+        "user_profile_change_requests": [("avatar_url", "VARCHAR(255)")],
+        "onboarding_applications": [("avatar_url", "VARCHAR(255)")],
+        "products_v2": [
+            ("scan_count", "INTEGER NOT NULL DEFAULT 0"),
+            ("trace_view_count", "INTEGER NOT NULL DEFAULT 0"),
+        ],
+        "system_settings": [
+            ("system_logo_url", "VARCHAR(255)"),
+            ("qr_logo_url", "VARCHAR(255)"),
+            ("service_model_name", "VARCHAR(128)"),
+            ("service_model_provider", "VARCHAR(64)"),
+            ("service_model_base_url", "VARCHAR(255)"),
+            ("service_model_api_key", "VARCHAR(255)"),
+            ("service_knowledge_base", "TEXT"),
+            ("feishu_webhook_url", "VARCHAR(512)"),
+            ("feishu_webhook_secret", "VARCHAR(128)"),
+            ("feishu_push_enabled", "BOOLEAN NOT NULL DEFAULT 0"),
+            ("feishu_app_id", "VARCHAR(128)"),
+            ("feishu_app_secret", "VARCHAR(256)"),
+            ("feishu_channel_enabled", "BOOLEAN NOT NULL DEFAULT 0"),
+        ],
     }
 
     with engine.begin() as conn:
         for table_name, columns in column_updates.items():
             if not inspector.has_table(table_name):
                 continue
-            existing_columns = {column["name"] for column in inspector.get_columns(table_name)}
+            existing_columns = {
+                column["name"] for column in inspector.get_columns(table_name)
+            }
             for column_name, column_type in columns:
                 if column_name in existing_columns:
                     continue
-                conn.execute(text(f"ALTER TABLE {table_name} ADD COLUMN {column_name} {column_type}"))
+                conn.execute(
+                    text(
+                        f"ALTER TABLE {table_name} ADD COLUMN {column_name} {column_type}"
+                    )
+                )
 
 
 def ensure_default_users():
@@ -63,9 +97,23 @@ def ensure_default_users():
     也避免覆盖已经改过密码或资料的现有账号。
     """
     default_users = [
-        ("admin", "123123", UserRole.SUPER_ADMIN, "系统管理员", "平台管理中心", "13800000000"),
+        (
+            "admin",
+            "123123",
+            UserRole.SUPER_ADMIN,
+            "系统管理员",
+            "平台管理中心",
+            "13800000000",
+        ),
         ("farmer01", "123123", UserRole.FARMER, "张三", "示范种植基地", "13800000001"),
-        ("logistics01", "123123", UserRole.LOGISTICS, "李四", "顺丰冷链", "13800000002"),
+        (
+            "logistics01",
+            "123123",
+            UserRole.LOGISTICS,
+            "李四",
+            "顺丰冷链",
+            "13800000002",
+        ),
         ("factory01", "123123", UserRole.FACTORY, "王五", "鲜果加工厂", "13800000003"),
         ("store01", "123123", UserRole.STORE, "赵六", "社区生鲜店", "13800000004"),
     ]
@@ -74,10 +122,19 @@ def ensure_default_users():
     try:
         existing_users = {
             user.username: user
-            for user in db.query(User).filter(User.username.in_([item[0] for item in default_users])).all()
+            for user in db.query(User)
+            .filter(User.username.in_([item[0] for item in default_users]))
+            .all()
         }
 
-        for username, password, role, real_name, company_name, contact_phone in default_users:
+        for (
+            username,
+            password,
+            role,
+            real_name,
+            company_name,
+            contact_phone,
+        ) in default_users:
             existing = existing_users.get(username)
             if existing is None:
                 db.add(
@@ -168,7 +225,9 @@ if not worker_static_dir.exists() and fallback_worker_static.exists():
     worker_static_dir = fallback_worker_static
 
 if worker_static_dir.exists():
-    app.mount("/static", StaticFiles(directory=str(worker_static_dir)), name="worker-static")
+    app.mount(
+        "/static", StaticFiles(directory=str(worker_static_dir)), name="worker-static"
+    )
 
 
 def serve_spa(build_dir: Path, full_path: str = ""):
@@ -248,6 +307,7 @@ def serve_spa(build_dir: Path, full_path: str = ""):
 </html>""",
     )
 
+
 # 注册路由
 app.include_router(auth.router)  # 认证
 app.include_router(product_admin.router)  # 管理员商品管理
@@ -283,6 +343,7 @@ def redirect_admin_login():
 @app.get("/mobile-access", include_in_schema=False)
 def redirect_admin_mobile_access():
     return RedirectResponse(url="/admin/mobile-access")
+
 
 @app.get("/work", include_in_schema=False)
 @app.get("/work/{full_path:path}", include_in_schema=False)
