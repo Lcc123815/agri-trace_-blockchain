@@ -252,6 +252,7 @@ class SystemSetting(Base):
     system_name = Column(String(128), nullable=False, default="农产品溯源管理系统")
     system_subtitle = Column(String(255), nullable=True)
     system_logo_url = Column(String(255), nullable=True)
+    qr_logo_url = Column(String(255), nullable=True)
     company_name = Column(String(128), nullable=True)
     contact_phone = Column(String(32), nullable=True)
     contact_email = Column(String(128), nullable=True)
@@ -271,6 +272,39 @@ class SystemSetting(Base):
 
     updater = relationship("User", foreign_keys=[updated_by])
 
+
+
+
+class AISetting(Base):
+    """AI 配置"""
+
+    __tablename__ = "ai_settings"
+
+    id = Column(Integer, primary_key=True, index=True)
+    service_model_name = Column(String(128), nullable=True)
+    service_model_provider = Column(String(64), nullable=True)
+    service_model_base_url = Column(String(255), nullable=True)
+    service_model_api_key = Column(String(255), nullable=True)
+    service_knowledge_base = Column(Text, nullable=True)
+    updated_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+    updater = relationship("User", foreign_keys=[updated_by])
+
+
+class FeishuSetting(Base):
+    """飞书推送配置"""
+
+    __tablename__ = "feishu_settings"
+
+    id = Column(Integer, primary_key=True, index=True)
+    webhook_url = Column(String(512), nullable=True)
+    webhook_secret = Column(String(128), nullable=True)
+    push_enabled = Column(Boolean, default=False, nullable=False)
+    updated_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+    updater = relationship("User", foreign_keys=[updated_by])
 
 class UserProfileChangeRequest(Base):
     """用户资料修改申请"""

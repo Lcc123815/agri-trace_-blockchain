@@ -9,7 +9,7 @@ from pathlib import Path
 from sqlalchemy import inspect, text
 from passlib.context import CryptContext
 
-from backend.models import Base, SessionLocal, User, UserRole, engine
+from backend.models import AISetting, Base, FeishuSetting, SessionLocal, User, UserRole, engine
 from backend.routers import auth, product_admin, trace, user_admin, logs, farmer, logistics, factory, store, approval, system_settings, blockchain_admin
 
 
@@ -32,11 +32,15 @@ def ensure_schema_updates():
       "products_v2": [("scan_count", "INTEGER NOT NULL DEFAULT 0"), ("trace_view_count", "INTEGER NOT NULL DEFAULT 0")],
       "system_settings": [
           ("system_logo_url", "VARCHAR(255)"),
+          ("qr_logo_url", "VARCHAR(255)"),
           ("service_model_name", "VARCHAR(128)"),
           ("service_model_provider", "VARCHAR(64)"),
           ("service_model_base_url", "VARCHAR(255)"),
           ("service_model_api_key", "VARCHAR(255)"),
           ("service_knowledge_base", "TEXT"),
+          ("feishu_webhook_url", "VARCHAR(512)"),
+          ("feishu_webhook_secret", "VARCHAR(128)"),
+          ("feishu_push_enabled", "BOOLEAN NOT NULL DEFAULT 0"),
       ],
     }
 

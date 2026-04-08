@@ -1,16 +1,29 @@
 from datetime import datetime
 from typing import Optional, List
+from types import SimpleNamespace
 import json
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, File, Request, UploadFile
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from backend.models import Product, SystemSetting, TraceStage, User, get_db
+from backend.models import (
+    AISetting,
+    FeishuSetting,
+    Product,
+    SystemSetting,
+    TraceStage,
+    User,
+    get_db,
+)
 from backend.routers.auth import get_current_admin
 from backend.services.file_service import save_upload_file
 from backend.services.agent_service import run_agent
 from backend.services.feishu_webhook import FeishuWebhookService, FeishuWebhookError
+from backend.services.qrcode_service import get_qr_logo_url, save_qrcode_png
+from backend.services.url_builder import build_consumer_trace_url, build_stage_qr_url
 
 
 router = APIRouter(prefix="/api/admin/system-settings", tags=["admin-system-settings"])
@@ -20,18 +33,10 @@ class SystemSettingOut(BaseModel):
     system_name: str
     system_subtitle: Optional[str] = None
     system_logo_url: Optional[str] = None
+    qr_logo_url: Optional[str] = None
     company_name: Optional[str] = None
     contact_phone: Optional[str] = None
     contact_email: Optional[str] = None
-    service_model_name: Optional[str] = None
-    service_model_provider: Optional[str] = None
-    service_model_base_url: Optional[str] = None
-    service_model_api_key: Optional[str] = None
-    service_knowledge_base: Optional[str] = None
-    # 飞书配置
-    feishu_webhook_url: Optional[str] = None
-    feishu_webhook_secret: Optional[str] = None
-    feishu_push_enabled: Optional[bool] = False
     updated_at: Optional[datetime] = None
 
 
@@ -39,6 +44,7 @@ class PublicSystemSettingOut(BaseModel):
     system_name: str
     system_subtitle: Optional[str] = None
     system_logo_url: Optional[str] = None
+    qr_logo_url: Optional[str] = None
     company_name: Optional[str] = None
     contact_phone: Optional[str] = None
     contact_email: Optional[str] = None
@@ -48,43 +54,73 @@ class SystemSettingUpdate(BaseModel):
     system_name: str
     system_subtitle: Optional[str] = None
     system_logo_url: Optional[str] = None
+    qr_logo_url: Optional[str] = None
     company_name: Optional[str] = None
     contact_phone: Optional[str] = None
     contact_email: Optional[str] = None
+
+
+class AISettingOut(BaseModel):
     service_model_name: Optional[str] = None
     service_model_provider: Optional[str] = None
     service_model_base_url: Optional[str] = None
     service_model_api_key: Optional[str] = None
     service_knowledge_base: Optional[str] = None
-    # 飞书配置
+    updated_at: Optional[datetime] = None
+
+
+class AISettingUpdate(BaseModel):
+    service_model_name: Optional[str] = None
+    service_model_provider: Optional[str] = None
+    service_model_base_url: Optional[str] = None
+    service_model_api_key: Optional[str] = None
+    service_knowledge_base: Optional[str] = None
+
+
+class FeishuSettingOut(BaseModel):
+    feishu_webhook_url: Optional[str] = None
+    feishu_webhook_secret: Optional[str] = None
+    feishu_push_enabled: bool = False
+    updated_at: Optional[datetime] = None
+
+
+class FeishuSettingUpdate(BaseModel):
     feishu_webhook_url: Optional[str] = None
     feishu_webhook_secret: Optional[str] = None
     feishu_push_enabled: Optional[bool] = False
 
 
 class ServiceChatTestIn(BaseModel):
-    """Agent 对话请求"""
-
     message: str
     history: Optional[List[dict]] = None
-    product_id: Optional[int] = None  # 关联商品ID
-    product_code: Optional[str] = None  # 关联商品编号
+    product_id: Optional[int] = None
+    product_code: Optional[str] = None
 
 
 class AgentChatResponse(BaseModel):
-    """Agent 对话响应"""
-
     model: Optional[str] = None
     reply: str
-    tool_calls: Optional[List[dict]] = None  # 工具调用摘要
-    error: Optional[str] = None  # 错误信息
+    tool_calls: Optional[List[dict]] = None
+    error: Optional[str] = None
+
+
+class FeishuPushResponse(BaseModel):
+    success: bool
+    message: str
+    data: Optional[dict] = None
+
+
+class QRCodeRebuildResponse(BaseModel):
+    success: bool
+    message: str
+    product_count: int
+    file_count: int
 
 
 # ========== 辅助函数 ==========
 
 
 def _get_or_create_setting(db: Session) -> SystemSetting:
-    """获取或创建系统设置"""
     setting = db.query(SystemSetting).order_by(SystemSetting.id.asc()).first()
     if setting:
         return setting
@@ -92,8 +128,6 @@ def _get_or_create_setting(db: Session) -> SystemSetting:
     setting = SystemSetting(
         system_name="农产品溯源管理系统",
         system_subtitle="管理员后台",
-        service_model_name="aiQwen/Qwen3-VL-235B-A22B-Thinking",
-        service_model_provider="Qwen",
     )
     db.add(setting)
     db.commit()
@@ -101,22 +135,105 @@ def _get_or_create_setting(db: Session) -> SystemSetting:
     return setting
 
 
-def _build_product_context(
-    db: Session, product_id: Optional[int], product_code: Optional[str]
-) -> str:
-    """
-    构建商品上下文（用于在对话开始时提供当前商品信息）
+def _get_or_create_ai_setting(db: Session) -> AISetting:
+    legacy = _get_or_create_setting(db)
+    setting = db.query(AISetting).order_by(AISetting.id.asc()).first()
+    if not setting:
+        setting = AISetting(
+            service_model_name=legacy.service_model_name or "aiQwen/Qwen3-VL-235B-A22B-Thinking",
+            service_model_provider=legacy.service_model_provider or "Qwen",
+            service_model_base_url=legacy.service_model_base_url,
+            service_model_api_key=legacy.service_model_api_key,
+            service_knowledge_base=legacy.service_knowledge_base,
+            updated_by=legacy.updated_by,
+        )
+        db.add(setting)
+        db.commit()
+        db.refresh(setting)
+        return setting
 
-    """
+    changed = False
+    if not setting.service_model_name and legacy.service_model_name:
+        setting.service_model_name = legacy.service_model_name
+        changed = True
+    if not setting.service_model_provider and legacy.service_model_provider:
+        setting.service_model_provider = legacy.service_model_provider
+        changed = True
+    if not setting.service_model_base_url and legacy.service_model_base_url:
+        setting.service_model_base_url = legacy.service_model_base_url
+        changed = True
+    if not setting.service_model_api_key and legacy.service_model_api_key:
+        setting.service_model_api_key = legacy.service_model_api_key
+        changed = True
+    if not setting.service_knowledge_base and legacy.service_knowledge_base:
+        setting.service_knowledge_base = legacy.service_knowledge_base
+        changed = True
+    if changed:
+        setting.updated_by = setting.updated_by or legacy.updated_by
+        db.add(setting)
+        db.commit()
+        db.refresh(setting)
+    return setting
+
+
+def _get_or_create_feishu_setting(db: Session) -> FeishuSetting:
+    legacy = _get_or_create_setting(db)
+    setting = db.query(FeishuSetting).order_by(FeishuSetting.id.asc()).first()
+    if not setting:
+        setting = FeishuSetting(
+            webhook_url=legacy.feishu_webhook_url,
+            webhook_secret=legacy.feishu_webhook_secret,
+            push_enabled=bool(legacy.feishu_push_enabled),
+            updated_by=legacy.updated_by,
+        )
+        db.add(setting)
+        db.commit()
+        db.refresh(setting)
+        return setting
+
+    changed = False
+    if not setting.webhook_url and legacy.feishu_webhook_url:
+        setting.webhook_url = legacy.feishu_webhook_url
+        changed = True
+    if not setting.webhook_secret and legacy.feishu_webhook_secret:
+        setting.webhook_secret = legacy.feishu_webhook_secret
+        changed = True
+    if not setting.push_enabled and legacy.feishu_push_enabled:
+        setting.push_enabled = bool(legacy.feishu_push_enabled)
+        changed = True
+    if changed:
+        setting.updated_by = setting.updated_by or legacy.updated_by
+        db.add(setting)
+        db.commit()
+        db.refresh(setting)
+    return setting
+
+
+def _build_runtime_setting(db: Session):
+    base = _get_or_create_setting(db)
+    ai = _get_or_create_ai_setting(db)
+    return SimpleNamespace(
+        system_name=base.system_name,
+        system_subtitle=base.system_subtitle,
+        system_logo_url=base.system_logo_url,
+        qr_logo_url=base.qr_logo_url,
+        company_name=base.company_name,
+        contact_phone=base.contact_phone,
+        contact_email=base.contact_email,
+        service_model_name=ai.service_model_name,
+        service_model_provider=ai.service_model_provider,
+        service_model_base_url=ai.service_model_base_url,
+        service_model_api_key=ai.service_model_api_key,
+        service_knowledge_base=ai.service_knowledge_base,
+    )
+
+
+def _build_product_context(db: Session, product_id: Optional[int], product_code: Optional[str]) -> str:
     product = None
     if product_id:
         product = db.query(Product).filter(Product.id == product_id).first()
     if not product and product_code:
-        product = (
-            db.query(Product)
-            .filter(Product.product_code == product_code.strip())
-            .first()
-        )
+        product = db.query(Product).filter(Product.product_code == product_code.strip()).first()
     if not product:
         return ""
 
@@ -126,6 +243,23 @@ def _build_product_context(
         .order_by(TraceStage.stage_order.asc(), TraceStage.created_at.asc())
         .all()
     )
+
+
+def _get_qrcode_dir() -> Path:
+    backend_dir = Path(__file__).resolve().parents[1]
+    qrcode_dir = backend_dir / "qrcodes"
+    qrcode_dir.mkdir(parents=True, exist_ok=True)
+    return qrcode_dir
+
+
+def _stage_qr_tasks(product_code: str, base_url: str | None) -> list[tuple[str, str]]:
+    return [
+        (f"{product_code}_farmer.png", build_stage_qr_url(product_code, "farmer", base_url=base_url)),
+        (f"{product_code}_logistics.png", build_stage_qr_url(product_code, "logistics", base_url=base_url)),
+        (f"{product_code}_factory.png", build_stage_qr_url(product_code, "factory", base_url=base_url)),
+        (f"{product_code}_store.png", build_stage_qr_url(product_code, "store", base_url=base_url)),
+        (f"{product_code}_consumer.png", build_consumer_trace_url(product_code, base_url=base_url)),
+    ]
 
     stage_lines = []
     for stage in stages:
@@ -159,31 +293,18 @@ def _build_product_context(
     )
 
 
+# ========== 基础系统配置 ==========
+
+
 @router.get("/public", response_model=PublicSystemSettingOut)
 def get_public_system_setting(db: Session = Depends(get_db)):
-    """
-    2026-03-19
-    登录页和公共页也要展示系统名称与 Logo，
-    这里单独放一个无鉴权读取接口，只暴露展示层需要的系统配置。
-    不把管理员私有的 AI 配置依赖绑进公共页面，避免登录前就 401。
-    """
-    setting = _get_or_create_setting(db)
-    return setting
+    return _get_or_create_setting(db)
 
 
 @router.get("", response_model=SystemSettingOut)
-def get_system_setting(
-    db: Session = Depends(get_db),
-    current_admin: User = Depends(get_current_admin),
-):
-    """
-    获取完整系统设置（需要管理员权限）
-
-    包含 AI 模型配置和知识库等敏感信息。
-    """
+def get_system_setting(db: Session = Depends(get_db), current_admin: User = Depends(get_current_admin)):
     _ = current_admin
-    setting = _get_or_create_setting(db)
-    return setting
+    return _get_or_create_setting(db)
 
 
 @router.put("", response_model=SystemSettingOut)
@@ -192,37 +313,14 @@ def update_system_setting(
     db: Session = Depends(get_db),
     current_admin: User = Depends(get_current_admin),
 ):
-    """
-    更新系统设置
-
-    包括 AI 模型配置和知识库。
-    """
     setting = _get_or_create_setting(db)
     setting.system_name = payload.system_name.strip() or "农产品溯源管理系统"
     setting.system_subtitle = (payload.system_subtitle or "").strip() or None
     setting.system_logo_url = (payload.system_logo_url or "").strip() or None
+    setting.qr_logo_url = (payload.qr_logo_url or "").strip() or None
     setting.company_name = (payload.company_name or "").strip() or None
     setting.contact_phone = (payload.contact_phone or "").strip() or None
     setting.contact_email = (payload.contact_email or "").strip() or None
-    setting.service_model_name = (payload.service_model_name or "").strip() or None
-    setting.service_model_provider = (
-        payload.service_model_provider or ""
-    ).strip() or None
-    setting.service_model_base_url = (
-        payload.service_model_base_url or ""
-    ).strip() or None
-    setting.service_model_api_key = (
-        payload.service_model_api_key or ""
-    ).strip() or None
-    setting.service_knowledge_base = (
-        payload.service_knowledge_base or ""
-    ).strip() or None
-    # 飞书配置
-    setting.feishu_webhook_url = (payload.feishu_webhook_url or "").strip() or None
-    setting.feishu_webhook_secret = (
-        payload.feishu_webhook_secret or ""
-    ).strip() or None
-    setting.feishu_push_enabled = payload.feishu_push_enabled or False
     setting.updated_by = current_admin.id
 
     db.add(setting)
@@ -237,11 +335,6 @@ async def upload_system_logo(
     db: Session = Depends(get_db),
     current_admin: User = Depends(get_current_admin),
 ):
-    """
-    上传系统 Logo
-
-    Logo 在登录页和后台壳子复用，单独提供上传接口。
-    """
     setting = _get_or_create_setting(db)
     logo_path = await save_upload_file(file, "logos/system")
     setting.system_logo_url = logo_path
@@ -252,53 +345,98 @@ async def upload_system_logo(
     return {"system_logo_url": setting.system_logo_url}
 
 
+@router.post("/qr-logo")
+async def upload_qr_logo(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_admin: User = Depends(get_current_admin),
+):
+    setting = _get_or_create_setting(db)
+    logo_path = await save_upload_file(file, "logos/qrcode")
+    setting.qr_logo_url = logo_path
+    setting.updated_by = current_admin.id
+    db.add(setting)
+    db.commit()
+    db.refresh(setting)
+    return {"qr_logo_url": setting.qr_logo_url}
+
+
+@router.post("/rebuild-qrcodes", response_model=QRCodeRebuildResponse)
+def rebuild_all_qrcodes(
+    request: Request,
+    db: Session = Depends(get_db),
+    current_admin: User = Depends(get_current_admin),
+):
+    _ = current_admin
+    qrcode_dir = _get_qrcode_dir()
+    qr_logo_url = get_qr_logo_url(db)
+    base_url = str(request.base_url) if request else None
+
+    products = db.query(Product).order_by(Product.id.asc()).all()
+    file_count = 0
+
+    for product in products:
+        for filename, qr_url in _stage_qr_tasks(product.product_code, base_url):
+            save_qrcode_png(qr_url, qrcode_dir / filename, size=10, logo_path=qr_logo_url)
+            file_count += 1
+
+    return QRCodeRebuildResponse(
+        success=True,
+        message="历史二维码已按当前 Logo 配置重生成",
+        product_count=len(products),
+        file_count=file_count,
+    )
+
+
+# ========== AI 配置 ==========
+
+
+@router.get("/ai-config", response_model=AISettingOut)
+def get_ai_setting(db: Session = Depends(get_db), current_admin: User = Depends(get_current_admin)):
+    _ = current_admin
+    return _get_or_create_ai_setting(db)
+
+
+@router.put("/ai-config", response_model=AISettingOut)
+def update_ai_setting(
+    payload: AISettingUpdate,
+    db: Session = Depends(get_db),
+    current_admin: User = Depends(get_current_admin),
+):
+    setting = _get_or_create_ai_setting(db)
+    fields = payload.model_fields_set
+    if "service_model_name" in fields:
+        setting.service_model_name = (payload.service_model_name or "").strip() or None
+    if "service_model_provider" in fields:
+        setting.service_model_provider = (payload.service_model_provider or "").strip() or None
+    if "service_model_base_url" in fields:
+        setting.service_model_base_url = (payload.service_model_base_url or "").strip() or None
+    if "service_model_api_key" in fields:
+        setting.service_model_api_key = (payload.service_model_api_key or "").strip() or None
+    if "service_knowledge_base" in fields:
+        setting.service_knowledge_base = (payload.service_knowledge_base or "").strip() or None
+    setting.updated_by = current_admin.id
+
+    db.add(setting)
+    db.commit()
+    db.refresh(setting)
+    return setting
+
+
 @router.post("/test-chat", response_model=AgentChatResponse)
 def test_service_chat(
     payload: ServiceChatTestIn,
     db: Session = Depends(get_db),
     current_admin: User = Depends(get_current_admin),
 ):
-    """
-    管理后台测试 Agent 对话
-
-    使用 LangChain Agent，支持自主调用工具查询商品、溯源链、区块链等。
-
-    功能：
-    - 管理员测试 AI 配置是否正确
-    - 支持历史对话上下文
-    - 返回工具调用摘要便于调试
-
-    请求参数：
-    - message: 用户消息
-    - history: 历史对话 [{"role": "user/assistant", "content": "..."}]
-    - product_id/product_code: 可选，关联当前查看的商品
-
-    返回：
-    - reply: Agent 回复
-    - tool_calls: 工具调用摘要（用于调试）
-    - error: 错误信息（如有）
-    """
     _ = current_admin
-    setting = _get_or_create_setting(db)
-
-    # 构建商品上下文提示（如果有）
-    product_context = _build_product_context(
-        db, payload.product_id, payload.product_code
-    )
-
-    # 如果有商品上下文，添加到用户消息开头
+    setting = _build_runtime_setting(db)
+    product_context = _build_product_context(db, payload.product_id, payload.product_code)
     user_message = payload.message.strip()
     if product_context:
         user_message = f"{product_context}\n用户问题：{user_message}"
 
-    # 执行 Agent
-    result = run_agent(
-        db=db,
-        setting=setting,
-        user_message=user_message,
-        chat_history=payload.history,
-    )
-
+    result = run_agent(db=db, setting=setting, user_message=user_message, chat_history=payload.history)
     return AgentChatResponse(
         model=setting.service_model_name,
         reply=result.get("reply", ""),
@@ -308,50 +446,14 @@ def test_service_chat(
 
 
 @router.post("/public-chat", response_model=AgentChatResponse)
-def public_service_chat(
-    payload: ServiceChatTestIn,
-    db: Session = Depends(get_db),
-):
-    """
-    H5 公共 Agent 对话（无需鉴权）
-
-    使用 LangChain Agent，支持自主调用工具查询商品、溯源链、区块链等。
-
-    功能：
-    - H5 溯源页客服入口
-    - 支持历史对话上下文
-    - 可关联当前查看的商品
-
-    请求参数：
-    - message: 用户消息
-    - history: 历史对话 [{"role": "user/assistant", "content": "..."}]
-    - product_id/product_code: 可选，关联当前查看的商品
-
-    返回：
-    - reply: Agent 回复
-    - tool_calls: 工具调用摘要（前端可选择性展示）
-    - error: 错误信息（如有）
-    """
-    setting = _get_or_create_setting(db)
-
-    # 构建商品上下文提示（如果有）
-    product_context = _build_product_context(
-        db, payload.product_id, payload.product_code
-    )
-
-    # 如果有商品上下文，添加到用户消息开头
+def public_service_chat(payload: ServiceChatTestIn, db: Session = Depends(get_db)):
+    setting = _build_runtime_setting(db)
+    product_context = _build_product_context(db, payload.product_id, payload.product_code)
     user_message = payload.message.strip()
     if product_context:
         user_message = f"{product_context}\n用户问题：{user_message}"
 
-    # 执行 Agent
-    result = run_agent(
-        db=db,
-        setting=setting,
-        user_message=user_message,
-        chat_history=payload.history,
-    )
-
+    result = run_agent(db=db, setting=setting, user_message=user_message, chat_history=payload.history)
     return AgentChatResponse(
         model=setting.service_model_name,
         reply=result.get("reply", ""),
@@ -360,112 +462,76 @@ def public_service_chat(
     )
 
 
-# ========== 飞书推送接口 ==========
+# ========== 飞书配置 ==========
 
 
-class FeishuPushResponse(BaseModel):
-    """飞书推送响应"""
-    success: bool
-    message: str
-    data: Optional[dict] = None
+@router.get("/feishu-config", response_model=FeishuSettingOut)
+def get_feishu_setting(db: Session = Depends(get_db), current_admin: User = Depends(get_current_admin)):
+    _ = current_admin
+    setting = _get_or_create_feishu_setting(db)
+    return FeishuSettingOut(
+        feishu_webhook_url=setting.webhook_url,
+        feishu_webhook_secret=setting.webhook_secret,
+        feishu_push_enabled=setting.push_enabled,
+        updated_at=setting.updated_at,
+    )
+
+
+@router.put("/feishu-config", response_model=FeishuSettingOut)
+def update_feishu_setting(
+    payload: FeishuSettingUpdate,
+    db: Session = Depends(get_db),
+    current_admin: User = Depends(get_current_admin),
+):
+    setting = _get_or_create_feishu_setting(db)
+    setting.webhook_url = (payload.feishu_webhook_url or "").strip() or None
+    setting.webhook_secret = (payload.feishu_webhook_secret or "").strip() or None
+    setting.push_enabled = bool(payload.feishu_push_enabled)
+    setting.updated_by = current_admin.id
+
+    db.add(setting)
+    db.commit()
+    db.refresh(setting)
+    return FeishuSettingOut(
+        feishu_webhook_url=setting.webhook_url,
+        feishu_webhook_secret=setting.webhook_secret,
+        feishu_push_enabled=setting.push_enabled,
+        updated_at=setting.updated_at,
+    )
 
 
 @router.post("/feishu/push-stats", response_model=FeishuPushResponse)
-def push_stats_to_feishu(
-    db: Session = Depends(get_db),
-    current_admin: User = Depends(get_current_admin),
-):
-    """
-    手动推送统计报告到飞书
-
-    需要先在系统设置中配置飞书 Webhook 地址。
-    推送内容包括：商品统计、用户统计、溯源统计等。
-    """
+def push_stats_to_feishu(db: Session = Depends(get_db), current_admin: User = Depends(get_current_admin)):
     _ = current_admin
-    setting = _get_or_create_setting(db)
-
-    # 检查飞书配置
-    if not setting.feishu_webhook_url:
-        return FeishuPushResponse(
-            success=False,
-            message="未配置飞书 Webhook 地址，请先在系统设置中配置",
-        )
+    setting = _get_or_create_feishu_setting(db)
+    if not setting.webhook_url:
+        return FeishuPushResponse(success=False, message="未配置飞书 Webhook 地址，请先在系统设置中配置")
 
     try:
-        # 创建飞书推送服务
-        service = FeishuWebhookService(
-            webhook_url=setting.feishu_webhook_url,
-            secret=setting.feishu_webhook_secret,
-        )
-
-        # 发送统计报告
+        service = FeishuWebhookService(webhook_url=setting.webhook_url, secret=setting.webhook_secret)
         result = service.send_stats_report(db)
-
-        return FeishuPushResponse(
-            success=True,
-            message="推送成功",
-            data=result,
-        )
-
+        return FeishuPushResponse(success=True, message="推送成功", data=result)
     except FeishuWebhookError as e:
-        return FeishuPushResponse(
-            success=False,
-            message=f"推送失败: {str(e)}",
-        )
+        return FeishuPushResponse(success=False, message=f"推送失败: {str(e)}")
     except Exception as e:
-        return FeishuPushResponse(
-            success=False,
-            message=f"推送异常: {str(e)}",
-        )
+        return FeishuPushResponse(success=False, message=f"推送异常: {str(e)}")
 
 
 @router.post("/feishu/test", response_model=FeishuPushResponse)
-def test_feishu_webhook(
-    db: Session = Depends(get_db),
-    current_admin: User = Depends(get_current_admin),
-):
-    """
-    测试飞书 Webhook 连通性
-
-    发送一条测试消息到飞书群，验证配置是否正确。
-    """
-    _ = current_admin
-    setting = _get_or_create_setting(db)
-
-    # 检查飞书配置
-    if not setting.feishu_webhook_url:
-        return FeishuPushResponse(
-            success=False,
-            message="未配置飞书 Webhook 地址",
-        )
+def test_feishu_webhook(db: Session = Depends(get_db), current_admin: User = Depends(get_current_admin)):
+    setting = _get_or_create_feishu_setting(db)
+    if not setting.webhook_url:
+        return FeishuPushResponse(success=False, message="未配置飞书 Webhook 地址")
 
     try:
-        # 创建飞书推送服务
-        service = FeishuWebhookService(
-            webhook_url=setting.feishu_webhook_url,
-            secret=setting.feishu_webhook_secret,
-        )
-
-        # 发送测试消息
+        service = FeishuWebhookService(webhook_url=setting.webhook_url, secret=setting.webhook_secret)
         result = service.send_text(
             f"【测试消息】农产品溯源平台 Webhook 配置测试成功！\n"
             f"测试时间: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n"
             f"测试人: {current_admin.real_name or current_admin.username}"
         )
-
-        return FeishuPushResponse(
-            success=True,
-            message="测试消息发送成功，请检查飞书群是否收到消息",
-            data=result,
-        )
-
+        return FeishuPushResponse(success=True, message="测试消息发送成功，请检查飞书群是否收到消息", data=result)
     except FeishuWebhookError as e:
-        return FeishuPushResponse(
-            success=False,
-            message=f"发送失败: {str(e)}",
-        )
+        return FeishuPushResponse(success=False, message=f"发送失败: {str(e)}")
     except Exception as e:
-        return FeishuPushResponse(
-            success=False,
-            message=f"发送异常: {str(e)}",
-        )
+        return FeishuPushResponse(success=False, message=f"发送异常: {str(e)}")

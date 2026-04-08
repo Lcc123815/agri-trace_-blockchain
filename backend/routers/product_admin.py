@@ -15,7 +15,7 @@ from backend.models import (
     Product, TraceStage, StageType, ProductStatus, User, UserRole, get_db
 )
 from backend.routers.auth import get_current_user, get_password_hash
-from backend.services.qrcode_service import generate_qrcode
+from backend.services.qrcode_service import generate_qrcode, get_qr_logo_url, save_qrcode_png
 from backend.services.file_service import save_multiple_files
 from backend.services.logger_service import log_operation
 from backend.services.url_builder import build_stage_qr_url, build_consumer_trace_url
@@ -109,25 +109,14 @@ async def create_product(
     db.commit()
     db.refresh(product)
     
-    # 生成农户扫码二维码并保存到文件
-    import qrcode
-    
     base_url = str(request.base_url) if request else None
     farmer_qr_url = build_stage_qr_url(product_code, "farmer", base_url=base_url)
+    qr_logo_url = get_qr_logo_url(db)
     
-    # 创建 qrcodes 目录
     qrcode_dir = get_qrcode_dir()
-    
-    # 生成二维码
-    qr = qrcode.QRCode(version=1, box_size=10, border=4)
-    qr.add_data(farmer_qr_url)
-    qr.make(fit=True)
-    img = qr.make_image(fill_color="black", back_color="white")
-    
-    # 保存二维码
     qr_code_filename = f"{product_code}_farmer.png"
     qr_code_path = qrcode_dir / qr_code_filename
-    img.save(qr_code_path)
+    save_qrcode_png(farmer_qr_url, qr_code_path, size=10, logo_path=qr_logo_url)
     
     # 更新商品的二维码路径
     product.current_qr_code = f"qrcodes/{qr_code_filename}"
@@ -150,7 +139,7 @@ async def create_product(
             "action": "create_product_template"
         }, ensure_ascii=False),
         images=json.dumps(image_paths) if image_paths else None,
-        next_qr_code=str(qr_code_path)
+        next_qr_code=product.current_qr_code
     )
     
     db.add(admin_stage)
@@ -311,7 +300,7 @@ def get_product_qrcode(
     else:
         qr_url = build_stage_qr_url(product_code, stage, base_url=base_url)
 
-    return generate_qrcode(qr_url, size=10)
+    return generate_qrcode(qr_url, size=10, logo_path=get_qr_logo_url(db))
 
 
 @router.post("/{product_code}/assign")

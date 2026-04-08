@@ -20,6 +20,7 @@ from backend.models import (
 from backend.routers.auth import get_current_user
 from backend.services.file_service import save_multiple_files
 from backend.services.logger_service import log_operation
+from backend.services.qrcode_service import get_qr_logo_url, save_qrcode_png
 from backend.services.url_builder import build_stage_qr_url, build_consumer_trace_url
 
 
@@ -427,22 +428,14 @@ async def farmer_submit(
     farmer_stage.is_on_chain = True
     db.add(farmer_stage)
     
-    # 生成运输方二维码
-    import qrcode
-    
     base_url = str(request.base_url) if request else None
     logistics_qr_url = build_stage_qr_url(product_code, "logistics", base_url=base_url)
+    qr_logo_url = get_qr_logo_url(db)
     
     qrcode_dir = get_qrcode_dir()
-    
-    qr = qrcode.QRCode(version=1, box_size=10, border=4)
-    qr.add_data(logistics_qr_url)
-    qr.make(fit=True)
-    img = qr.make_image(fill_color="black", back_color="white")
-    
     qr_code_filename = f"{product_code}_logistics.png"
     qr_code_path = qrcode_dir / qr_code_filename
-    img.save(qr_code_path)
+    save_qrcode_png(logistics_qr_url, qr_code_path, size=10, logo_path=qr_logo_url)
     
     farmer_stage.next_qr_code = f"qrcodes/{qr_code_filename}"
     db.add(farmer_stage)
@@ -537,23 +530,14 @@ async def logistics_submit(
     logistics_stage.is_on_chain = True
     db.add(logistics_stage)
     
-    # 生成工厂二维码
-    import qrcode
-    from pathlib import Path
-    
     base_url = str(request.base_url) if request else None
     factory_qr_url = build_stage_qr_url(product_code, "factory", base_url=base_url)
+    qr_logo_url = get_qr_logo_url(db)
     
     qrcode_dir = get_qrcode_dir()
-    
-    qr = qrcode.QRCode(version=1, box_size=10, border=4)
-    qr.add_data(factory_qr_url)
-    qr.make(fit=True)
-    img = qr.make_image(fill_color="black", back_color="white")
-    
     qr_code_filename = f"{product_code}_factory.png"
     qr_code_path = qrcode_dir / qr_code_filename
-    img.save(qr_code_path)
+    save_qrcode_png(factory_qr_url, qr_code_path, size=10, logo_path=qr_logo_url)
     
     logistics_stage.next_qr_code = f"qrcodes/{qr_code_filename}"
     db.add(logistics_stage)
@@ -647,23 +631,14 @@ async def factory_submit(
     factory_stage.is_on_chain = True
     db.add(factory_stage)
     
-    # 生成商店二维码
-    import qrcode
-    from pathlib import Path
-    
     base_url = str(request.base_url) if request else None
     store_qr_url = build_stage_qr_url(product_code, "store", base_url=base_url)
+    qr_logo_url = get_qr_logo_url(db)
     
     qrcode_dir = get_qrcode_dir()
-    
-    qr = qrcode.QRCode(version=1, box_size=10, border=4)
-    qr.add_data(store_qr_url)
-    qr.make(fit=True)
-    img = qr.make_image(fill_color="black", back_color="white")
-    
     qr_code_filename = f"{product_code}_store.png"
     qr_code_path = qrcode_dir / qr_code_filename
-    img.save(qr_code_path)
+    save_qrcode_png(store_qr_url, qr_code_path, size=10, logo_path=qr_logo_url)
     
     factory_stage.next_qr_code = f"qrcodes/{qr_code_filename}"
     db.add(factory_stage)
@@ -756,23 +731,14 @@ async def store_submit(
     store_stage.is_on_chain = True
     db.add(store_stage)
     
-    # 生成消费者二维码
-    import qrcode
-    from pathlib import Path
-    
     base_url = str(request.base_url) if request else None
     consumer_qr_url = build_consumer_trace_url(product_code, base_url=base_url)
+    qr_logo_url = get_qr_logo_url(db)
     
     qrcode_dir = get_qrcode_dir()
-    
-    qr = qrcode.QRCode(version=1, box_size=10, border=4)
-    qr.add_data(consumer_qr_url)
-    qr.make(fit=True)
-    img = qr.make_image(fill_color="black", back_color="white")
-    
     qr_code_filename = f"{product_code}_consumer.png"
     qr_code_path = qrcode_dir / qr_code_filename
-    img.save(qr_code_path)
+    save_qrcode_png(consumer_qr_url, qr_code_path, size=10, logo_path=qr_logo_url)
     
     store_stage.next_qr_code = f"qrcodes/{qr_code_filename}"
     db.add(store_stage)
