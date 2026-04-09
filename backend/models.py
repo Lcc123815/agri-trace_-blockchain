@@ -3,9 +3,9 @@
 """
 
 import os
-from pathlib import Path
 from datetime import datetime
 from enum import Enum
+from pathlib import Path
 
 from sqlalchemy import (
     Column,
@@ -22,25 +22,32 @@ from sqlalchemy.orm import declarative_base, relationship, sessionmaker
 
 
 """
-2026-03-15
-数据库文件默认收拢到 backend/data，避免项目根目录继续堆运行时产物。
-这里仍保留环境变量覆盖能力，后续切 MySQL/PostgreSQL 或自定义路径时不用再改代码。
+2026-04-09
+默认仍保留本地 SQLite 回退，方便零配置调试；
+正式运行统一通过 DATABASE_URL 切到 MySQL。
 """
-_database_url = os.getenv("DATABASE_URL")
-if _database_url:
-    SQLALCHEMY_DATABASE_URL = _database_url
-else:
+
+
+def build_database_url() -> str:
+    database_url = os.getenv("DATABASE_URL")
+    if database_url:
+        return database_url
+
     backend_dir = Path(__file__).resolve().parent
     data_dir = backend_dir / "data"
     data_dir.mkdir(parents=True, exist_ok=True)
     db_path = (data_dir / "traceability.db").resolve()
-    SQLALCHEMY_DATABASE_URL = f"sqlite:///{db_path.as_posix()}"
+    return f"sqlite:///{db_path.as_posix()}"
+
+
+SQLALCHEMY_DATABASE_URL = build_database_url()
+is_sqlite = SQLALCHEMY_DATABASE_URL.startswith("sqlite")
 
 engine = create_engine(
     SQLALCHEMY_DATABASE_URL,
-    connect_args={"check_same_thread": False}
-    if SQLALCHEMY_DATABASE_URL.startswith("sqlite")
-    else {},
+    connect_args={"check_same_thread": False} if is_sqlite else {},
+    pool_pre_ping=not is_sqlite,
+    pool_recycle=3600 if not is_sqlite else -1,
 )
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 

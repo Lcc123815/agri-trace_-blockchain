@@ -1,276 +1,395 @@
 # 农产品区块链溯源系统 V2.0
 
-基于二维码链式传递的农产品全链路溯源系统
+基于二维码链式流转的农产品全链路溯源系统。
 
-## 🌟 系统特点
+## 系统概览
 
-- ✅ **链式溯源流程**：管理员 → 农户 → 运输 → 工厂 → 商店 → 消费者
-- ✅ **扫码操作**：每个环节扫码填写信息，自动上链，生成下一环节二维码
-- ✅ **区块链存证**：每个环节数据上链，不可篡改
-- ✅ **分层架构**：前端按角色分文件夹，结构清晰
-- ✅ **界面美观**：使用 Element Plus，操作简单直观
+- 链路流程：管理员 → 农户 → 物流 → 工厂 → 商店 → 消费者
+- 核心能力：扫码填报、环节流转、链式存证、溯源展示
+- 部署形态：FastAPI 后端统一托管三套前端静态资源
+  - `/admin`：管理端
+  - `/work`：工作人员端
+  - `/`：消费者 H5
+- 数据库：MySQL 8
 
-## 📁 项目结构
+## 项目结构
 
+```text
+.
+├── backend/                 # FastAPI 后端
+│   ├── app.py               # 应用入口
+│   ├── models.py            # SQLAlchemy 模型与数据库连接
+│   ├── routers/             # 业务路由
+│   ├── services/            # 业务服务
+│   ├── static/              # 前端构建产物（由脚本生成）
+│   └── Dockerfile
+├── frontend/
+│   ├── admin/               # Vue 3 管理端
+│   ├── worker/              # uni-app/H5 工作人员端
+│   └── h5/                  # 消费者 H5
+├── scripts/
+│   ├── deploy_static.sh     # 构建三套前端并拷贝到 backend/static
+│   ├── deploy_one.sh        # 一键部署：构建 + 启动 + 数据迁移
+│   ├── migrate_to_mysql.sh  # SQLite -> MySQL 迁移
+│   ├── publish_dockerhub.sh # 打包并推送 Docker Hub
+│   └── start_backend.sh     # 本地启动后端
+├── docker-compose.yml       # Docker Compose 部署
+└── .env.example             # Docker / MySQL 环境变量示例
 ```
-├── backend/                    # 后端
-│   ├── models.py              # 数据模型
-│   ├── main.py                # 主应用
-│   ├── routers/               # 路由
-│   │   ├── auth.py           # 认证
-│   │   ├── product_admin.py  # 管理员商品管理
-│   │   └── trace.py          # 溯源链（扫码和提交）
-│   ├── qrcode_service.py     # 二维码生成
-│   ├── logger_service.py     # 日志服务
-│   └── file_service.py       # 文件上传
-├── frontend/admin/            # Web 管理端（仅管理员）
-│   └── src/
-│       ├── pages/
-│       │   └── admin/        # 管理员页面
-│       └── router/           # 路由配置
-├── frontend/uniapp/           # uniapp 移动端（农户/运输/工厂/商店/消费者）
-├── main.py                    # 启动文件
-├── start.sh                   # 启动脚本
-└── init_db.py                # 数据库初始化
+
+## 技术栈
+
+### 后端
+
+- FastAPI
+- SQLAlchemy
+- MySQL 8
+- Pydantic
+- python-jose
+- qrcode
+
+### 前端
+
+- Vue 3
+- TypeScript
+- Element Plus
+- uni-app
+- Tailwind CSS
+
+## 默认测试账号
+
+| 角色 | 用户名 | 密码 |
+| --- | --- | --- |
+| 超级管理员 | `admin` | `123123` |
+| 农户 | `farmer01` | `123123` |
+| 物流 | `logistics01` | `123123` |
+| 工厂 | `factory01` | `123123` |
+| 商店 | `store01` | `123123` |
+
+## 环境要求
+
+- Python `3.12`
+- Node.js `18+`
+- `uv`
+- MySQL `8.0+`（本地开发）
+- Docker / Docker Compose（Docker 部署）
+
+---
+
+## 方式一：Docker Compose 一键部署
+
+这是当前推荐方式，支持两种数据库模式：
+
+- `MYSQL_MODE=internal`：使用项目内置 MySQL
+- `MYSQL_MODE=external`：使用你自己的 MySQL
+
+### 0）直接拉取镜像并启动
+
+如果你不想本地构建，也可以直接拉取已经发布好的镜像：
+
+```bash
+docker pull yyy887/prompt-traceability-system:11
+docker pull mysql:8.4
 ```
 
-## 🚀 快速开始
+如果你希望直接用 `docker run` 启动，下面是一组最小可用命令：
 
-### 一键部署（推荐）
+```bash
+docker network create prompt-trace-net
 
-现在默认支持“后端直接托管三套前端静态资源”：
+docker run -d \
+  --name prompt-trace-mysql \
+  --network prompt-trace-net \
+  -e TZ=Asia/Shanghai \
+  -e MYSQL_ROOT_PASSWORD=123456 \
+  -e MYSQL_DATABASE=prompt_trace \
+  -e MYSQL_USER=trace \
+  -e MYSQL_PASSWORD=trace123456 \
+  -p 3306:3306 \
+  -v "$(pwd)/docker/mysql:/var/lib/mysql" \
+  mysql:8.4 \
+  --character-set-server=utf8mb4 \
+  --collation-server=utf8mb4_unicode_ci
 
-- `/admin`：管理端
-- `/work`：工作人员端
-- `/`：消费者 H5
+docker run -d \
+  --name prompt-trace-backend \
+  --network prompt-trace-net \
+  -e TZ=Asia/Shanghai \
+  -e PYTHONPATH=/app \
+  -e DATABASE_URL='mysql+pymysql://trace:trace123456@prompt-trace-mysql:3306/prompt_trace?charset=utf8mb4' \
+  -e MOBILE_APP_BASE_URL='http://127.0.0.1:9003/work/#' \
+  -e MOBILE_SCAN_BASE_URL='http://127.0.0.1:9003/work/#/pages/submit/index' \
+  -e MOBILE_ONBOARDING_BASE_URL='http://127.0.0.1:9003/work/#/pages/onboarding/index' \
+  -e CONSUMER_TRACE_BASE_URL='http://127.0.0.1:9003/trace' \
+  -p 9003:9002 \
+  -v "$(pwd)/backend/data:/app/backend/data" \
+  -v "$(pwd)/backend/uploads:/app/backend/uploads" \
+  -v "$(pwd)/backend/qrcodes:/app/backend/qrcodes" \
+  -v "$(pwd)/backend/logs:/app/backend/logs" \
+  yyy887/prompt-traceability-system:11
+```
 
-首次部署直接执行：
+启动后访问：
+
+- 管理端：`http://127.0.0.1:9003/admin`
+- 工作人员端：`http://127.0.0.1:9003/work`
+- 消费者 H5：`http://127.0.0.1:9003/trace?code=商品编号`
+
+### 1）一条命令直接部署
+
+```bash
+bash scripts/deploy_one.sh
+```
+
+这个命令会自动完成：
+
+- 生成 `.env`
+- 构建三套前端静态资源
+- 启动后端容器
+- 按模式决定是否启动内置 MySQL
+- 将 `backend/data/traceability.db` 迁移到 MySQL
+
+### 2）选择数据库模式
+
+#### 方案 A：使用项目内置 MySQL
+
+```bash
+MYSQL_MODE=internal bash scripts/deploy_one.sh
+```
+
+#### 方案 B：使用你自己的 MySQL
+
+```bash
+MYSQL_MODE=external \
+MYSQL_HOST=127.0.0.1 \
+MYSQL_PORT=3306 \
+MYSQL_DATABASE=prompt_trace \
+MYSQL_USER=trace \
+MYSQL_PASSWORD=trace123456 \
+bash scripts/deploy_one.sh
+```
+
+### 3）按需修改环境变量
+
+```bash
+cp .env.example .env
+```
+
+如果你需要自定义端口、数据库密码、Docker Hub 镜像名或二维码访问地址，再编辑 `.env` 后重新执行：
+
+```bash
+bash scripts/deploy_one.sh
+```
+
+如果你希望直接在一条 `docker` 命令里传入 MySQL 账号密码，也可以这样：
+
+```bash
+MYSQL_MODE=external \
+MYSQL_ROOT_PASSWORD=123456 \
+MYSQL_DATABASE=prompt_trace \
+MYSQL_USER=trace \
+MYSQL_PASSWORD=trace123456 \
+MYSQL_HOST=127.0.0.1 \
+DATABASE_URL='mysql+pymysql://trace:trace123456@127.0.0.1:3306/prompt_trace?charset=utf8mb4' \
+docker compose up -d --build backend
+```
+
+### 4）访问地址
+
+- 管理端：`http://127.0.0.1:9003/admin`
+- 工作人员端：`http://127.0.0.1:9003/work`
+- 消费者 H5：`http://127.0.0.1:9003/trace?code=商品编号`
+- 健康检查：`http://127.0.0.1:9003/health`
+
+### 5）常用命令
+
+```bash
+# 查看日志
+docker compose logs -f backend
+docker compose logs -f mysql
+
+# 停止服务
+docker compose down
+
+# 停止并删除数据库数据
+docker compose down -v
+```
+
+> MySQL 数据默认持久化在 `docker/mysql/`。
+
+### 5）单独执行数据库迁移
+
+---
+
+## 方式二：本地开发运行
+
+### 1）准备 MySQL 数据库
+
+先在本地创建数据库，例如：
+
+```sql
+CREATE DATABASE prompt_trace
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
+```
+
+然后设置连接串：
+
+```bash
+export DATABASE_URL="mysql+pymysql://trace:trace123456@127.0.0.1:3306/prompt_trace?charset=utf8mb4"
+```
+
+### 2）安装后端依赖
+
+```bash
+cd backend
+uv sync
+```
+
+### 3）初始化数据库
+
+```bash
+cd backend
+uv run python -m backend.init_db
+```
+
+### 4）构建三套前端静态资源
 
 ```bash
 bash scripts/deploy_static.sh
+```
+
+### 5）启动后端
+
+```bash
 bash scripts/start_backend.sh
 ```
 
-后端 Python 依赖现在由 `uv` 统一管理；如果你需要手动初始化依赖，先执行：
+启动后默认访问：
 
-```bash
-cd backend && uv sync
-```
+- 管理端：`http://127.0.0.1:9002/admin`
+- 工作人员端：`http://127.0.0.1:9002/work`
+- 消费者 H5：`http://127.0.0.1:9002/trace?code=商品编号`
 
-当前项目建议使用 `Python 3.12`。
-
-启动后统一从 `http://127.0.0.1:8000` 访问：
-
-- 管理端：`http://127.0.0.1:8000/admin`
-- 工作人员端：`http://127.0.0.1:8000/work`
-- 消费者 H5：`http://127.0.0.1:8000/trace?code=商品编号`
-
-### 1. 初始化数据库
-
-```bash
-cd backend && uv run python -m backend.init_db
-```
-
-### 2. 启动后端
-
-**方式一：直接运行**
-```bash
-cd backend && uv run python -m backend.main
-```
-
-**方式二：使用脚本**
-```bash
-bash backend/start.sh 2
-```
-
-后端将在 http://127.0.0.1:8000 启动。
-
-如果你已经执行过 `bash scripts/deploy_static.sh`，那前端页面也会一起由后端托管：
-
-- 管理端：`/admin`
-- 工作人员端：`/work`
-- H5：`/`
-
-### 3. 单独启动 Web 管理端（开发模式）
-
-```bash
-cd frontend/admin
-npm install  # 首次运行需要安装依赖
-npm run dev
-```
-
-前端将在 http://localhost:3003 启动，只允许管理员账号登录。
-
-### 4. 单独启动 uniapp 移动端（开发模式）
-
-```bash
-cd frontend/uniapp
-npm install
-npm run dev:h5
-```
-
-默认业务角色入口会跑在 http://localhost:3001 。
-
-如果你要把消费者溯源页单独放到另一个 H5 端口，再启动：
-
-```bash
-cd frontend/uniapp
-npm run dev:h5:trace
-```
-
-这样消费者溯源入口会跑在 http://localhost:3002 。
-
-后续也可以直接编译到微信小程序或 App。
-
-### 5. 二维码落地页配置
-
-后端不再写死 `yourdomain.com`。当前默认建议统一挂到同一个后端域名下面：
-
-默认环境变量建议这样配：
-
-```bash
-export MOBILE_APP_BASE_URL="http://127.0.0.1:8000/work/#"
-export CONSUMER_TRACE_BASE_URL="http://127.0.0.1:8000/trace"
-```
-
-这样会自动生成：
-- 扫码填写页：`/work/#/pages/submit/index`
-- 入驻申请页：`/pages/onboarding/index`
-
-消费者溯源页默认走根路径 H5 的 `/trace?code=商品编号`。
-
-如果你确实要单独覆盖某一页，再额外配置：
-
-```bash
-export MOBILE_SCAN_BASE_URL="http://127.0.0.1:8000/work/#/pages/submit/index"
-export CONSUMER_TRACE_BASE_URL="http://127.0.0.1:8000/trace"
-export MOBILE_ONBOARDING_BASE_URL="http://127.0.0.1:8000/work/#/pages/onboarding/index"
-```
-
-## 👥 测试账号
-
-| 角色 | 用户名 | 密码 | 功能 |
-|------|--------|------|------|
-| 管理员 | admin | 123123 | 创建商品模板，生成农户二维码 |
-| 农户 | farmer01 | 123123 | 扫码填写种植信息，生成运输二维码 |
-| 运输方 | logistics01 | 123123 | 扫码填写运输信息，生成工厂二维码 |
-| 工厂 | factory01 | 123123 | 扫码填写加工信息，生成商店二维码 |
-| 商店 | store01 | 123123 | 扫码填写入库信息，生成消费者溯源码 |
-
-## 📋 使用流程
-
-### 1. 管理员创建商品
-1. 登录管理员账号
-2. 进入"商品管理"
-3. 点击"创建商品"
-4. 填写商品信息，上传图片
-5. 创建成功后显示农户扫码二维码
-6. 下载或打印二维码给农户
-
-### 2. 农户填写种植信息
-1. 登录农户账号
-2. 进入"扫码填写"
-3. 输入或扫描商品编号
-4. 填写种植地点、日期、方式
-5. 可选上传现场照片
-6. 提交后自动上链
-7. 显示运输方二维码，发送给运输方
-
-### 3. 运输方填写物流信息
-1. 登录运输方账号
-2. 扫描农户提供的二维码
-3. 填写车辆、司机、时间等信息
-4. 提交后自动上链
-5. 生成工厂二维码
-
-### 4. 工厂填写加工信息
-1. 登录工厂账号
-2. 扫描运输方提供的二维码
-3. 填写加工工艺、质检报告
-4. 提交后自动上链
-5. 生成商店二维码
-
-### 5. 商店填写入库信息
-1. 登录商店账号
-2. 扫描工厂提供的二维码
-3. 填写入库时间、货架位置、价格
-4. 提交后自动上链
-5. 生成消费者溯源码（最终二维码）
-
-### 6. 消费者查看溯源信息
-1. 扫描商品上的最终二维码
-2. 查看完整溯源链
-3. 验证区块链数据
-
-## 🔧 技术栈
-
-### 后端
-- FastAPI - Web 框架
-- SQLAlchemy - ORM
-- SQLite - 数据库
-- Pydantic - 数据验证
-- python-jose - JWT 认证
-- qrcode - 二维码生成
-
-### 前端
-- Vue 3 - 前端框架
-- TypeScript - 类型支持
-- Element Plus - UI 组件库
-- Vue Router - 路由管理
-- Axios - HTTP 客户端
-- Tailwind CSS - 样式框架
-
-## 📊 数据模型
-
-### Product（商
 ---
 
-## 6. 消费者溯源查看
+## 数据库说明
 
-消费者最终扫描的是商店提交后生成的二维码，默认会跳到：
+### 当前策略
+
+- 正式部署默认使用 MySQL
+- 本地若未提供 `DATABASE_URL`，代码仍保留 SQLite 回退，便于快速调试
+- 连接驱动已切换为 `PyMySQL`
+
+### Docker 默认连接串
 
 ```text
-http://127.0.0.1:5174/#/pages/trace/index?product_code=商品编号
+mysql+pymysql://trace:trace123456@mysql:3306/prompt_trace?charset=utf8mb4
 ```
 
-如果你仍想保留原来的 `frontend/h5` 页面，可以继续单独维护；但当前主链路已经改为以 `frontend/uniapp` 为默认移动端入口。
+### 关键环境变量
 
-## 7. 核心接口说明（当前版本）
+| 变量名 | 说明 |
+| --- | --- |
+| `MYSQL_MODE` | `internal` 或 `external` |
+| `MYSQL_HOST` | 容器内 MySQL 主机名，默认 `mysql` |
+| `DATABASE_URL` | 数据库连接串 |
+| `MIGRATION_DATABASE_URL` | 本机执行迁移脚本时连接 MySQL 的地址 |
+| `BACKEND_PORT` | 宿主机映射端口，默认 `9003` |
+| `MYSQL_PORT` | 宿主机 MySQL 端口，默认 `3306` |
+| `MYSQL_DATABASE` | 数据库名 |
+| `MYSQL_USER` | 数据库用户 |
+| `MYSQL_PASSWORD` | 数据库密码 |
+| `MYSQL_ROOT_PASSWORD` | MySQL root 密码 |
+| `DOCKERHUB_IMAGE` | 完整镜像名，如 `yourname/prompt-traceability-system:latest` |
+| `DOCKERHUB_NAMESPACE` | Docker Hub 命名空间 |
+| `DOCKERHUB_REPOSITORY` | Docker Hub 仓库名 |
+| `DOCKERHUB_TAG` | Docker Hub 标签 |
+| `MOBILE_APP_BASE_URL` | 工作人员端基础地址 |
+| `MOBILE_SCAN_BASE_URL` | 扫码填报页地址 |
+| `MOBILE_ONBOARDING_BASE_URL` | 入驻申请页地址 |
+| `CONSUMER_TRACE_BASE_URL` | 消费者溯源页地址 |
 
-### 7.1 认证接口
+## Docker Hub 发布
+
+先在 `.env` 里配置：
+
+```bash
+DOCKERHUB_IMAGE=yourname/prompt-traceability-system:latest
+```
+
+然后执行：
+
+```bash
+bash scripts/publish_dockerhub.sh
+```
+
+这个脚本会自动：
+
+- 构建前端静态资源
+- 打包后端镜像
+- 推送到 Docker Hub
+
+## 业务流程
+
+### 1. 管理员创建商品
+
+1. 登录管理端
+2. 创建商品模板
+3. 系统生成农户扫码二维码
+
+### 2. 农户填写种植信息
+
+1. 扫码进入填报页
+2. 提交种植地点、时间、图片等信息
+3. 系统生成物流二维码
+
+### 3. 物流填写运输信息
+
+1. 扫描上游二维码
+2. 填写司机、车辆、运输时间等信息
+3. 系统生成工厂二维码
+
+### 4. 工厂填写加工信息
+
+1. 扫描物流二维码
+2. 填写工艺、质检、批次信息
+3. 系统生成商店二维码
+
+### 5. 商店填写入库信息
+
+1. 扫描工厂二维码
+2. 填写入库、上架、价格信息
+3. 系统生成最终消费者溯源码
+
+### 6. 消费者查看溯源
+
+扫描最终二维码后，可查看完整链路、环节信息与链上记录。
+
+## 常用接口
+
+### 认证
 
 - `POST /api/auth/token`
-  - 表单字段：`username`, `password`, `grant_type=password`
-  - 返回 JWT token
 - `GET /api/auth/me`
-  - 获取当前登录用户和角色
 
-### 7.2 管理员接口
+### 管理端
 
 - `POST /api/admin/products/create`
-  - 创建商品模板，并生成农户扫码二维码
 - `GET /api/admin/products/list`
-  - 查看商品列表
 - `GET /api/admin/products/{product_code}`
-  - 查看商品完整溯源链
 - `POST /api/admin/products/{product_code}/assign`
-  - 下发给指定农户
 
-### 7.3 业务角色接口
+### 溯源链路
 
 - `GET /api/trace/scan/{product_code}`
-  - 扫码后读取商品和上游链路信息
 - `POST /api/trace/farmer/submit`
-  - 农户提交种植信息并生成运输二维码
 - `POST /api/trace/logistics/submit`
-  - 运输方提交物流信息并生成工厂二维码
 - `POST /api/trace/factory/submit`
-  - 工厂提交加工信息并生成商店二维码
 - `POST /api/trace/store/submit`
-  - 商店提交入库信息并生成消费者二维码
 
-## 8. 注意事项
+## 补充说明
 
-- 当前使用 SQLite，正式环境建议迁移 MySQL 或 PostgreSQL。
-- 区块链部分目前是项目内模拟链式存证，适合演示和课程设计；如果要上真实联盟链，需要替换为链节点 SDK 接入。
-- `frontend/uniapp` 这次已完成工程骨架和主链路页面，但你本地首次运行前仍需先执行 `npm install`。
+- 区块链部分当前为项目内模拟链式存证，适合演示、课程设计与业务原型。
+- 若要接入真实联盟链，可在现有链式记录基础上替换为链节点 SDK。
+- 若前端页面更新后未生效，请重新执行 `bash scripts/deploy_static.sh` 后再重建 Docker 镜像。

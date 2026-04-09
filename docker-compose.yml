@@ -1,0 +1,59 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: prompt-trace-mysql
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    environment:
+      TZ: Asia/Shanghai
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:-123456}"
+      MYSQL_DATABASE: "${MYSQL_DATABASE:-prompt_trace}"
+      MYSQL_USER: "${MYSQL_USER:-trace}"
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD:-trace123456}"
+    ports:
+      - "${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - ./docker/mysql:/var/lib/mysql
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  backend:
+    image: "${DOCKERHUB_IMAGE:-prompt-traceability-system:local}"
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: prompt-trace-backend
+    restart: unless-stopped
+    init: true
+    working_dir: /app
+    ports:
+      - "${BACKEND_PORT:-9003}:9002"
+    environment:
+      TZ: Asia/Shanghai
+      PYTHONPATH: /app
+      DATABASE_URL: "${DATABASE_URL:-mysql+pymysql://${MYSQL_USER:-trace}:${MYSQL_PASSWORD:-trace123456}@${MYSQL_HOST:-mysql}:3306/${MYSQL_DATABASE:-prompt_trace}?charset=utf8mb4}"
+      MOBILE_APP_BASE_URL: "${MOBILE_APP_BASE_URL:-http://127.0.0.1:${BACKEND_PORT:-9003}/work/#}"
+      MOBILE_SCAN_BASE_URL: "${MOBILE_SCAN_BASE_URL:-http://127.0.0.1:${BACKEND_PORT:-9003}/work/#/pages/submit/index}"
+      MOBILE_ONBOARDING_BASE_URL: "${MOBILE_ONBOARDING_BASE_URL:-http://127.0.0.1:${BACKEND_PORT:-9003}/work/#/pages/onboarding/index}"
+      CONSUMER_TRACE_BASE_URL: "${CONSUMER_TRACE_BASE_URL:-http://127.0.0.1:${BACKEND_PORT:-9003}/trace}"
+    volumes:
+      - ./backend/data:/app/backend/data
+      - ./backend/uploads:/app/backend/uploads
+      - ./backend/qrcodes:/app/backend/qrcodes
+      - ./backend/logs:/app/backend/logs
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9002/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s

@@ -20,11 +20,7 @@ if [ ! -d "${VENV_DIR}" ]; then
   echo ".venv 不存在，先执行 uv sync 初始化依赖..."
 fi
 
-cd "${BACKEND_ROOT}"
-if [ -f "${BACKEND_ROOT}/uv.lock" ]; then
-  uv sync --frozen
-else
-  uv sync
-fi
+cd "${PROJECT_ROOT}"
+uv sync --project "${BACKEND_ROOT}"
 
-exec uv run uvicorn backend.app:app --host 0.0.0.0 --port 9002
+exec uv run --project "${BACKEND_ROOT}" uvicorn backend.app:app --host 0.0.0.0 --port 9002

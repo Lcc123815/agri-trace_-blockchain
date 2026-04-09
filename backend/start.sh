@@ -26,11 +26,11 @@ ensure_uv() {
 }
 
 ensure_deps() {
-  cd "${BACKEND_ROOT}"
+  cd "${PROJECT_ROOT}"
   if [ -f "${UV_LOCK_FILE}" ]; then
-    uv sync --frozen
+    uv sync --project "${BACKEND_ROOT}" --frozen
   else
-    uv sync
+    uv sync --project "${BACKEND_ROOT}"
   fi
 }
 
@@ -73,9 +73,9 @@ start_server() {
     echo "端口 ${PORT} 已被占用，请先释放端口或通过 BACKEND_PORT 指定端口。"
     exit 1
   fi
-  cd "${BACKEND_ROOT}"
+  cd "${PROJECT_ROOT}"
   echo "启动后端（持久运行）..."
-  nohup uv run uvicorn backend.app:app --host "${HOST}" --port "${PORT}" > "${LOG_FILE}" 2>&1 &
+  nohup uv run --project "${BACKEND_ROOT}" uvicorn backend.app:app --host "${HOST}" --port "${PORT}" > "${LOG_FILE}" 2>&1 &
   echo $! > "${PID_FILE}"
   echo "已启动，PID=$(cat "${PID_FILE}")，日志：${LOG_FILE}"
 }
@@ -101,7 +101,7 @@ test_server() {
     echo "端口 ${TEST_PORT} 已被占用，请先释放端口或通过 BACKEND_TEST_PORT 指定端口。"
     exit 1
   fi
-  cd "${BACKEND_ROOT}"
+  cd "${PROJECT_ROOT}"
   echo "测试运行后端（端口 ${TEST_PORT}）..."
   echo "按 Ctrl+C 结束测试"
   if command -v curl >/dev/null 2>&1; then
@@ -119,7 +119,7 @@ test_server() {
       fi
     ) &
   fi
-  uv run uvicorn backend.app:app --host "${HOST}" --port "${TEST_PORT}" 2>&1 | tee -a "${LOG_FILE}"
+  uv run --project "${BACKEND_ROOT}" uvicorn backend.app:app --host "${HOST}" --port "${TEST_PORT}" 2>&1 | tee -a "${LOG_FILE}"
 }
 
 show_logs() {

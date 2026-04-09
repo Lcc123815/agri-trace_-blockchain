@@ -47,8 +47,8 @@
 import { useRouter } from 'vue-router'
 
 const router = useRouter()
-
 function goLogin() {
+
   localStorage.removeItem('admin_token')
   router.replace('/login')
 }

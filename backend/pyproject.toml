@@ -11,14 +11,16 @@ dependencies = [
     "pydantic==2.10.5",
     "pydantic-settings==2.7.1",
     "python-jose[cryptography]==3.3.0",
+    "PyMySQL==1.1.1",
     "passlib[bcrypt]==1.7.4",
     "python-multipart==0.0.20",
     "qrcode[pil]==7.4.2",
     "Pillow==10.2.0",
     "openai==1.58.1",
     "python-dotenv==1.0.0",
-    "langchain>=1.2.15",
-    "langchain-core>=1.2.26",
+    "langchain>=0.3.0,<0.4.0",
+    "langchain-core>=0.3.0,<0.4.0",
+    "langchain-openai>=0.3.0,<0.4.0",
     "lark-oapi>=1.5.3",
 ]
 

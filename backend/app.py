@@ -45,8 +45,11 @@ def ensure_schema_updates():
     2026-03-12
     当前项目还没有正式迁移系统，新增字段需要在启动时补齐。
     这里只做最小增量补列，避免老库直接跑新代码时报缺字段。
+
+    注意：不能复用缓存的 inspector。
+    某些 SQLite 场景下，前面刚补过列，旧 inspector 仍可能返回过期结果，
+    导致后续再次执行同名 ALTER TABLE，触发 duplicate column name。
     """
-    inspector = inspect(engine)
     column_updates = {
         "users": [("avatar_url", "VARCHAR(255)")],
         "user_profile_change_requests": [("avatar_url", "VARCHAR(255)")],
@@ -74,12 +77,14 @@ def ensure_schema_updates():
 
     with engine.begin() as conn:
         for table_name, columns in column_updates.items():
+            inspector = inspect(conn)
             if not inspector.has_table(table_name):
                 continue
-            existing_columns = {
-                column["name"] for column in inspector.get_columns(table_name)
-            }
+
             for column_name, column_type in columns:
+                existing_columns = {
+                    column["name"] for column in inspect(conn).get_columns(table_name)
+                }
                 if column_name in existing_columns:
                     continue
                 conn.execute(
