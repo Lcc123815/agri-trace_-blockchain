@@ -184,3 +184,121 @@ GET /api/admin/system-settings/feishu-channel/chats
 | owner_id | string | 群主 ID |
 | avatar | string | 群头像 URL |
 | chat_type | string | 类型，固定为 "group" |
+
+### 2.5 机器人服务管理
+
+飞书机器人服务用于监听群消息并调用 AI Agent 自动回复。
+
+#### 获取服务状态
+
+```
+GET /api/admin/system-settings/feishu-channel/bot/status
+```
+
+**响应**:
+```json
+{
+  "running": true,
+  "active_chats": 3,
+  "message": null
+}
+```
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| running | boolean | 服务是否运行中 |
+| active_chats | int | 活跃会话数量 |
+
+#### 启动机器人服务
+
+```
+POST /api/admin/system-settings/feishu-channel/bot/start
+```
+
+启动后，机器人会监听飞书群消息，用户 @机器人 发送消息时自动调用 AI Agent 回复。
+
+**响应**:
+```json
+{
+  "success": true,
+  "message": "飞书机器人服务启动成功"
+}
+```
+
+#### 停止机器人服务
+
+```
+POST /api/admin/system-settings/feishu-channel/bot/stop
+```
+
+**响应**:
+```json
+{
+  "success": true,
+  "message": "飞书机器人服务已停止"
+}
+```
+
+#### 清除会话历史
+
+```
+POST /api/admin/system-settings/feishu-channel/bot/clear-history?chat_id=oc_xxx
+```
+
+清除指定会话的对话历史，不传 `chat_id` 则清除所有。
+
+**响应**:
+```json
+{
+  "success": true,
+  "message": "已清除会话 oc_xxx 的历史"
+}
+```
+
+---
+
+## 三、使用流程
+
+### 3.1 Webhook 推送流程
+
+1. 在飞书群中添加自定义机器人，获取 Webhook URL
+2. 调用 `PUT /feishu-config` 配置 Webhook URL
+3. 调用 `POST /feishu/test` 测试连通性
+4. 调用 `POST /feishu/push-stats` 推送统计报告
+
+### 3.2 飞书渠道流程
+
+1. 在飞书开放平台创建企业自建应用
+2. 配置权限：`im:message`, `im:message:read`, `im:chat:readonly`
+3. 调用 `PUT /feishu-channel` 配置 App ID 和 Secret
+4. 调用 `POST /feishu-channel/test` 验证配置
+5. 调用 `GET /feishu-channel/chats` 获取群列表
+6. 调用 `POST /feishu-channel/bot/start` 启动机器人服务
+7. 用户在群里 @机器人 发送消息，AI Agent 自动回复
+
+---
+
+## 四、完整接口列表
+
+### Webhook 推送
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | `/api/admin/system-settings/feishu-config` | 获取配置 |
+| PUT | `/api/admin/system-settings/feishu-config` | 更新配置 |
+| POST | `/api/admin/system-settings/feishu/push-stats` | 推送统计报告 |
+| POST | `/api/admin/system-settings/feishu/test` | 测试连通性 |
+
+### 飞书渠道
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | `/api/admin/system-settings/feishu-channel` | 获取配置 |
+| PUT | `/api/admin/system-settings/feishu-channel` | 更新配置 |
+| POST | `/api/admin/system-settings/feishu-channel/test` | 测试连接 |
+| GET | `/api/admin/system-settings/feishu-channel/chats` | 获取群聊列表 |
+| GET | `/api/admin/system-settings/feishu-channel/bot/status` | 获取机器人状态 |
+| POST | `/api/admin/system-settings/feishu-channel/bot/start` | 启动机器人服务 |
+| POST | `/api/admin/system-settings/feishu-channel/bot/stop` | 停止机器人服务 |
+| POST | `/api/admin/system-settings/feishu-channel/bot/clear-history` | 清除会话历史 |
+

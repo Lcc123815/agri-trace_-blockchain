@@ -760,3 +760,73 @@ def get_feishu_chats(
         return FeishuChatListResponse(
             success=False, message=f"获取群列表异常: {str(e)}", chats=None
         )
+
+
+# ========== 飞书机器人服务 ==========
+
+
+class FeishuBotStatusResponse(BaseModel):
+    """飞书机器人服务状态响应"""
+
+    running: bool
+    active_chats: int
+    message: Optional[str] = None
+
+
+@router.get("/feishu-channel/bot/status", response_model=FeishuBotStatusResponse)
+def get_feishu_bot_status(
+    current_admin: User = Depends(get_current_admin),
+):
+    """获取飞书机器人服务状态"""
+    from backend.services.feishu_bot_service import get_feishu_bot_service
+
+    service = get_feishu_bot_service()
+    status = service.get_status()
+    return FeishuBotStatusResponse(
+        running=status["running"],
+        active_chats=status["active_chats"],
+    )
+
+
+@router.post("/feishu-channel/bot/start", response_model=FeishuPushResponse)
+async def start_feishu_bot(
+    current_admin: User = Depends(get_current_admin),
+):
+    """启动飞书机器人服务"""
+    from backend.services.feishu_bot_service import get_feishu_bot_service
+
+    service = get_feishu_bot_service()
+    result = await service.start()
+    return FeishuPushResponse(
+        success=result["success"],
+        message=result["message"],
+    )
+
+
+@router.post("/feishu-channel/bot/stop", response_model=FeishuPushResponse)
+async def stop_feishu_bot(
+    current_admin: User = Depends(get_current_admin),
+):
+    """停止飞书机器人服务"""
+    from backend.services.feishu_bot_service import get_feishu_bot_service
+
+    service = get_feishu_bot_service()
+    result = await service.stop()
+    return FeishuPushResponse(
+        success=result["success"],
+        message=result["message"],
+    )
+
+
+@router.post("/feishu-channel/bot/clear-history", response_model=FeishuPushResponse)
+def clear_feishu_bot_history(
+    chat_id: Optional[str] = None,
+    current_admin: User = Depends(get_current_admin),
+):
+    """清除飞书机器人会话历史"""
+    from backend.services.feishu_bot_service import get_feishu_bot_service
+
+    service = get_feishu_bot_service()
+    service.clear_chat_history(chat_id)
+    msg = f"已清除会话 {chat_id} 的历史" if chat_id else "已清除所有会话历史"
+    return FeishuPushResponse(success=True, message=msg)
