@@ -134,26 +134,45 @@ const form = ref({
 })
 
 async function loadSettings() {
-  const res = await http.get('/admin/system-settings')
+  const [baseRes, aiRes] = await Promise.all([
+    http.get('/admin/system-settings'),
+    http.get('/admin/system-settings/ai-config'),
+  ])
   form.value = {
-    system_name: res.data.system_name || '',
-    system_subtitle: res.data.system_subtitle || '',
-    system_logo_url: res.data.system_logo_url || '',
-    company_name: res.data.company_name || '',
-    contact_phone: res.data.contact_phone || '',
-    contact_email: res.data.contact_email || '',
-    service_model_name: res.data.service_model_name || '',
-    service_model_provider: res.data.service_model_provider || '',
-    service_model_base_url: res.data.service_model_base_url || '',
-    service_model_api_key: res.data.service_model_api_key || '',
-    service_knowledge_base: res.data.service_knowledge_base || '',
+    system_name: baseRes.data.system_name || '',
+    system_subtitle: baseRes.data.system_subtitle || '',
+    system_logo_url: baseRes.data.system_logo_url || '',
+    company_name: baseRes.data.company_name || '',
+    contact_phone: baseRes.data.contact_phone || '',
+    contact_email: baseRes.data.contact_email || '',
+    service_model_name: aiRes.data.service_model_name || '',
+    service_model_provider: aiRes.data.service_model_provider || '',
+    service_model_base_url: aiRes.data.service_model_base_url || '',
+    service_model_api_key: aiRes.data.service_model_api_key || '',
+    service_knowledge_base: aiRes.data.service_knowledge_base || '',
   }
 }
 
 async function saveAll() {
   saving.value = true
   try {
-    await http.put('/admin/system-settings', form.value)
+    await Promise.all([
+      http.put('/admin/system-settings', {
+        system_name: form.value.system_name,
+        system_subtitle: form.value.system_subtitle,
+        system_logo_url: form.value.system_logo_url,
+        company_name: form.value.company_name,
+        contact_phone: form.value.contact_phone,
+        contact_email: form.value.contact_email,
+      }),
+      http.put('/admin/system-settings/ai-config', {
+        service_model_name: form.value.service_model_name,
+        service_model_provider: form.value.service_model_provider,
+        service_model_base_url: form.value.service_model_base_url,
+        service_model_api_key: form.value.service_model_api_key,
+        service_knowledge_base: form.value.service_knowledge_base,
+      }),
+    ])
     ElMessage.success('AI配置与知识库已保存')
     await loadSettings()
   } catch (error: any) {

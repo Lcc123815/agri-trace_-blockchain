@@ -205,7 +205,7 @@ async function scanQrByBrowserCamera() {
 
     let stopped = false
     let rafId = 0
-    let stopDecoder = null
+    let scannerControls = null
 
     overlay.style.cssText = [
       'position:fixed',
@@ -296,8 +296,9 @@ async function scanQrByBrowserCamera() {
       if (rafId) {
         cancelAnimationFrame(rafId)
       }
-      if (stopDecoder) {
-        stopDecoder()
+      if (scannerControls) {
+        scannerControls.stop()
+        scannerControls = null
       }
       if (video.srcObject) {
         video.srcObject.getTracks().forEach((track) => track.stop())
@@ -374,8 +375,7 @@ async function scanQrByBrowserCamera() {
       try {
         const { BrowserQRCodeReader } = await loadZxing()
         const reader = new BrowserQRCodeReader()
-        stopDecoder = () => reader.reset()
-        reader.decodeFromVideoDevice(
+        const controls = await reader.decodeFromVideoDevice(
           undefined,
           video,
           (result, error) => {
@@ -392,6 +392,12 @@ async function scanQrByBrowserCamera() {
             }
           },
         )
+        // 用户可能在摄像头启动过程中就点了取消，此时要立刻释放刚拿到的视频流
+        if (stopped) {
+          controls.stop()
+          return
+        }
+        scannerControls = controls
       } catch (_error) {
         failAndClose(new Error('当前浏览器无法识别摄像头画面中的二维码'))
       }

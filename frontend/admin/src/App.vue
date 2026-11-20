@@ -225,7 +225,7 @@ function normalizePath(path: string) {
 
 const isPublicPage = computed(() => {
   const current = normalizePath(route.path)
-  return ['/login', '/mobile-access'].includes(current)
+  return ['/login', '/register', '/mobile-access'].includes(current)
 })
 const currentRoute = computed(() => route.path)
 const currentPageTitle = computed(() => {
@@ -310,17 +310,14 @@ function logout() {
   router.push('/login')
 }
 
-watch(() => route.path, (newPath) => {
-  const normalized = normalizePath(newPath)
-  if (normalized !== '/login' && !userInfo.value) {
-    if (normalized === '/mobile-access') {
-      return
-    }
+watch(() => route.path, () => {
+  if (isPublicPage.value) {
+    return
+  }
+  if (!userInfo.value) {
     loadUserInfo()
   }
-  if (!['/login', '/mobile-access'].includes(normalized)) {
-    loadSystemSetting()
-  }
+  loadSystemSetting()
 })
 
 onMounted(() => {

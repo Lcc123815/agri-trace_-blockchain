@@ -23,7 +23,7 @@ instance.interceptors.response.use(
       localStorage.removeItem('admin_token')
       const path = window.location.pathname
       if (!path.endsWith('/login')) {
-        window.location.href = '/admin/login'
+        window.location.href = `${import.meta.env.BASE_URL}login`
       }
     }
     return Promise.reject(error)

@@ -96,7 +96,7 @@
       <div class="flex justify-between items-center mt-2 text-xs text-gray-400">
         <a href="#" class="hover:text-[#39a77c] transition-colors">忘记密码？</a>
         <div>
-          还没有账号？<a href="#" class="text-[#39a77c] hover:underline">立即注册</a>
+          还没有账号？<router-link to="/register" class="text-[#39a77c] hover:underline">立即注册</router-link>
         </div>
       </div>
     </div>

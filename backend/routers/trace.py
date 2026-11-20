@@ -171,39 +171,48 @@ def get_qrcode_dir() -> Path:
     return qrcode_dir
 
 
-@router.get("/reverse-geocode", response_model=ReverseGeocodeResponse)
-def reverse_geocode(lat: float, lon: float):
-    """
-    2026-03-15
-    H5 浏览器原生定位通常只能拿到经纬度，普通用户看不懂。
-    这里后端代为请求逆地理编码，把坐标转成地名返回给前端。
-    修改时注意：
-    1. 这是给农户填产地用的轻量兜底，失败时仍要允许前端退回经纬度。
-    2. 返回结果优先保证“能看懂”，不要把整段生硬英文原样吐给用户。
-    """
-    query = urlencode(
-        {
-            "format": "jsonv2",
-            "lat": lat,
-            "lon": lon,
-            "zoom": 18,
-            "addressdetails": 1,
-        }
-    )
+def _fetch_geocode_json(url: str, timeout: float = 8) -> dict:
     request = UrlRequest(
-        f"https://nominatim.openstreetmap.org/reverse?{query}",
+        url,
         headers={
             "User-Agent": "PromptTraceabilitySystem/1.0",
             "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.6",
         },
     )
+    with urlopen(request, timeout=timeout) as response:
+        return json.loads(response.read().decode("utf-8"))
 
-    try:
-        with urlopen(request, timeout=8) as response:
-            payload = json.loads(response.read().decode("utf-8"))
-    except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"地名解析失败: {exc}") from exc
 
+def _reverse_geocode_bigdatacloud(lat: float, lon: float) -> str:
+    payload = _fetch_geocode_json(
+        "https://api.bigdatacloud.net/data/reverse-geocode-client?"
+        + urlencode(
+            {"latitude": lat, "longitude": lon, "localityLanguage": "zh-Hans"}
+        )
+    )
+    province = (payload.get("principalSubdivision") or "").strip()
+    city = (payload.get("city") or "").strip()
+    locality = (payload.get("locality") or "").strip()
+    parts = [province, city]
+    if locality and locality != city:
+        parts.append(locality)
+    return " ".join(part for part in parts if part).strip()
+
+
+def _reverse_geocode_nominatim(lat: float, lon: float) -> str:
+    payload = _fetch_geocode_json(
+        "https://nominatim.openstreetmap.org/reverse?"
+        + urlencode(
+            {
+                "format": "jsonv2",
+                "lat": lat,
+                "lon": lon,
+                "zoom": 18,
+                "addressdetails": 1,
+            }
+        ),
+        timeout=5,
+    )
     address = payload.get("address") or {}
     display_name = " ".join(
         [
@@ -214,9 +223,36 @@ def reverse_geocode(lat: float, lon: float):
             address.get("house_number"),
         ]
     ).strip()
+    return display_name or (payload.get("display_name") or "").strip()
+
+
+@router.get("/reverse-geocode", response_model=ReverseGeocodeResponse)
+def reverse_geocode(lat: float, lon: float):
+    """
+    2026-03-15
+    H5 浏览器原生定位通常只能拿到经纬度，普通用户看不懂。
+    这里后端代为请求逆地理编码，把坐标转成地名返回给前端。
+    修改时注意：
+    1. 这是给农户填产地用的轻量兜底，失败时仍要允许前端退回经纬度。
+    2. 返回结果优先保证“能看懂”，不要把整段生硬英文原样吐给用户。
+
+    2026-11-20
+    OpenStreetMap Nominatim 在本机网络下不可达（连接超时），
+    改为优先请求 BigDataCloud（免 key、支持中文），Nominatim 仅作备用。
+    两者都失败时仍然返回经纬度文案并保持 200，
+    这样前端不会因为一次解析失败就弹出错误提示打断农户填表。
+    """
+    display_name = ""
+    for resolver in (_reverse_geocode_bigdatacloud, _reverse_geocode_nominatim):
+        try:
+            display_name = resolver(lat, lon)
+        except Exception:
+            continue
+        if display_name:
+            break
 
     if not display_name:
-        display_name = payload.get("display_name") or f"当前位置 {lat:.6f}, {lon:.6f}"
+        display_name = f"当前位置 {lat:.6f}, {lon:.6f}"
 
     return ReverseGeocodeResponse(
         display_name=display_name,

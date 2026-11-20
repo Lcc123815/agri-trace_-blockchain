@@ -20,6 +20,11 @@ const routes: RouteRecordRaw[] = [
     component: Login,
   },
   {
+    path: '/register',
+    name: 'Register',
+    component: () => import('@/pages/Register.vue'),
+  },
+  {
     path: '/',
     redirect: '/admin/dashboard',
   },
